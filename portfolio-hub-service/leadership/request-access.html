@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Request access to the AI Portfolio Hub</title>
+<style>
+:root{--ink:#1b2a3a;--mut:#5d6b7a;--line:#dde3ea;--bg:#f6f8fa;--ok:#1f8a4c;--bad:#c0392b;--navy:#1F3A5F}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--navy);color:#fff;padding:18px 28px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:620px;margin:0 auto;padding:20px 20px 40px}.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px}
+label{display:block;font-weight:600;font-size:12.5px;margin:12px 0 3px}label small{font-weight:400;color:var(--mut)}
+input,textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px}textarea{min-height:80px}
+.perm{display:block;font-weight:400;margin:6px 0}.perm input{width:auto;margin-right:6px}.perm small{color:var(--mut)}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer;margin-top:16px}button:disabled{opacity:.5}
+#msg{margin-top:12px}.bad{color:var(--bad)}.ok{color:var(--ok)}.note{color:var(--mut);font-size:12px;margin-top:12px}.err{border-color:var(--bad)!important}
+</style></head><body>
+<header><h1>Request access</h1><p>You can read the Hub without a key. A key lets you add, edit or delete. The admin reviews each request.</p></header>
+<main><div class="card">
+<label for="name">Your name *</label><input id="name" autocomplete="name">
+<label for="email">Work email *</label><input id="email" type="email" autocomplete="email">
+<label for="team">Team *</label><input id="team">
+<label>What do you need? *</label>
+<label class="perm"><input type="checkbox" id="p-add" checked> Add <small>submit new initiatives and register tools</small></label>
+<label class="perm"><input type="checkbox" id="p-edit"> Edit <small>change existing items</small></label>
+<label class="perm"><input type="checkbox" id="p-delete"> Delete <small>remove items</small></label>
+<label for="reason">Why? * <small>for example, "register our MCP server for the billing team"</small></label><textarea id="reason"></textarea>
+<button id="go" type="button">Send request</button><div id="msg" role="status"></div>
+<p class="note">Your name, email, team and reason are stored in the Hub and visible to the admin. Nothing is verified automatically; the admin decides. If approved, you receive a personal key from the admin. Keep it private.</p>
+</div></main>
+<script>
+function buildRequest(g){return {name:g.name,email:g.email,team:g.team,reason:g.reason,perms:{add:!!g.add,edit:!!g.edit,delete:!!g.delete}}}
+window.__req={buildRequest};
+if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('go')){
+const $=id=>document.getElementById(id);
+$('go').onclick=async()=>{const body=buildRequest({name:$('name').value,email:$('email').value,team:$('team').value,reason:$('reason').value,add:$('p-add').checked,edit:$('p-edit').checked,delete:$('p-delete').checked});
+  ['name','email','team','reason'].forEach(k=>$(k).classList.toggle('err',!String(body[k]).trim()));
+  $('go').disabled=true;$('msg').className='';$('msg').textContent='Sending…';
+  try{const r=await fetch('/api/access-request',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
+    if(r.ok){$('msg').className='ok';$('msg').textContent=j.message||'Request sent.';return}
+    $('msg').className='bad';$('msg').textContent=j.error||('Not sent ('+r.status+')')}
+  catch(e){$('msg').className='bad';$('msg').textContent='Not sent: '+e.message}
+  finally{$('go').disabled=false}};
+}
+</script></body></html>

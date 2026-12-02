@@ -1,0 +1,21 @@
+# Hub only. HTTPS and the internal-only restriction are handled by an AWS Application Load Balancer in front of it.
+services:
+  hub:
+    build:
+      context: ..
+    env_file: .env
+    environment:
+      COOKIE_SECURE: "true"      # users reach the hub over HTTPS at the load balancer
+      TRUST_PROXY: "true"        # read the real client address from X-Forwarded-For (set by the ALB)
+      SEED: empty
+      AUTO_APPROVE_CLEAN: "false"
+    volumes:
+      - hub-data:/data
+    ports: ["8080:8080"]         # only the load balancer's security group may reach this port (see HOST-SETUP.md)
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }   # Docker does not rotate container logs by default
+    restart: unless-stopped
+
+volumes:
+  hub-data:

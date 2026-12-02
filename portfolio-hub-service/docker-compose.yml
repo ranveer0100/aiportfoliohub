@@ -1,0 +1,12 @@
+services:
+  hub:
+    build: .
+    ports: ["8080:8080"]
+    env_file: .env
+    volumes: ["hub-data:/data"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }   # Docker does not rotate container logs by default
+    restart: unless-stopped
+volumes:
+  hub-data:

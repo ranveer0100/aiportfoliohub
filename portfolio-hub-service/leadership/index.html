@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Initiatives: Leadership view</title>
+<style>
+:root{--ink:#1b2a3a;--mut:#5d6b7a;--line:#dde3ea;--bg:#f6f8fa;--ok:#1f8a4c;--warn:#c27c0e;--bad:#c0392b;--info:#2a6fb0;--navy:#1F3A5F}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--navy);color:#fff;padding:18px 28px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{max-width:1280px;margin:0 auto;padding:20px 28px 40px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px}.tile b{display:block;font-size:26px}.tile span{color:var(--mut);font-size:12.5px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 10px;align-items:center}
+select,input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;overflow-x:auto}table{min-width:980px}
+table{width:100%;border-collapse:collapse}th{font-size:12px;text-align:left;color:var(--mut);padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfc;position:sticky;top:0}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}tr.row{cursor:pointer}tr.row:hover td{background:#f3f7fb}
+.id{color:var(--mut);font-size:11.5px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#fff}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}.info{background:var(--info)}.mut{background:#8794a3}
+.tl{position:relative;height:22px;min-width:340px}
+.tl .span{position:absolute;top:8px;height:6px;border-radius:3px;background:#b9c7d6}
+.tl .done{position:absolute;top:8px;height:6px;border-radius:3px}
+.tl .tgt{position:absolute;top:3px;width:2px;height:16px;background:var(--ink)}
+.tl .fc{position:absolute;top:3px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:9px solid var(--bad);margin-left:-5px}
+.tl .today{position:absolute;top:0;bottom:0;width:1px;background:var(--info)}
+.axis{position:relative;height:18px;min-width:340px;font-size:11px;color:var(--mut)}.axis span{position:absolute;transform:translateX(-50%)}
+.detail td{background:#fafbfc;font-size:13px}.detail ul{margin:4px 0 0 18px;padding:0}
+.legend{color:var(--mut);font-size:12px;margin:10px 2px}.empty{padding:24px;color:var(--mut);text-align:center}
+.slip{color:var(--bad);font-weight:600}
+.tabs{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line)}.tabs button{font:inherit;border:0;background:none;padding:9px 16px;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent}.tabs button[aria-selected=true]{color:var(--navy);font-weight:600;border-color:var(--navy)}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:1px 2px 1px 0;font-size:11.5px;background:#fff}.sec{font-size:15px;margin:22px 0 8px}
+@media print{header{background:#fff;color:#000;border-bottom:2px solid #000}.bar{display:none}}
+</style></head><body>
+<header><h1>AI initiatives: leadership view</h1><p id="sub">Loading…</p></header>
+<main>
+<div class="tabs" role="tablist"><button role="tab" data-tab="time" aria-selected="true">Timeline</button><button role="tab" data-tab="dep" aria-selected="false">Dependencies</button><button role="tab" data-tab="reuse" aria-selected="false">Reusable initiatives</button><a href="/submit" style="margin-left:auto;align-self:center;font-size:13px">Submit a new initiative →</a></div>
+<div id="v-time">
+<div class="tiles" id="tiles"></div>
+<div class="bar"><select id="ftrack" aria-label="Product track"></select><select id="fstatus" aria-label="Status"></select><label><input type="checkbox" id="frisk"> Only with open risks or dependencies</label><input id="fq" type="search" placeholder="Search" aria-label="Search"></div>
+<div class="card"><table><thead><tr><th>Initiative</th><th>Track</th><th>Stage</th><th>Status</th><th>Risk</th><th>Deps</th><th><div class="axis" id="axis"></div></th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<div id="v-dep" hidden></div>
+<div id="v-reuse" hidden></div>
+<p class="legend" id="legend">Bar runs from submission to target date. Black tick = target. Red marker = forecast later than target. Blue line = today. Click a row for risks and dependencies. Read-only; data comes from the Hub and is only as current as the owners keep it.</p>
+</main>
+<script>
+const STAGES=['Intake','Discovery','Approval','Development','Testing','Pilot','Production','Rollout','Scale'];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const day=s=>s?Date.parse(s+'T00:00:00Z'):NaN;
+const STATUS_CLS={'On track':'ok','At risk':'warn','Blocked':'bad'};
+const ORDER={'Blocked':0,'At risk':1,'On track':2};
+/* Pure model: leadership rows from the Hub state. Excludes merged duplicates and unsubmitted drafts. */
+function model(state,today){
+  const t=day(today),P=(state&&state.P)||[];
+  const rows=P.filter(p=>p.status!=='Merged'&&p.status!=='draft').map(p=>{
+    const sub=day(p.sub),tgt=day(p.target),fc=day(p.fc);
+    const risks=(p.risks||[]).map(r=>({sev:r[0],text:r[1]})),deps=p.deps||[];
+    const slip=!isNaN(fc)&&!isNaN(tgt)?Math.round((fc-tgt)/864e5):0;
+    return {id:p.id,name:p.name,track:p.track||'',dept:p.dept||'',owner:p.init||'',stage:p.stage,stageName:STAGES[p.stage]||'',status:p.status,sub,tgt,fc,slip,risks,deps,sub0:p.sub,tgt0:p.target,fc0:p.fc,late:!isNaN(tgt)&&tgt<t&&p.stage<6};
+  });
+  rows.sort((a,b)=>(ORDER[a.status]??3)-(ORDER[b.status]??3)||(a.tgt||9e15)-(b.tgt||9e15));
+  const sum={total:rows.length,ok:rows.filter(r=>r.status==='On track').length,atRisk:rows.filter(r=>r.status==='At risk'||r.status==='Blocked').length,slipping:rows.filter(r=>r.slip>0).length,withRisk:rows.filter(r=>r.risks.length||r.deps.length).length};
+  const ds=rows.flatMap(r=>[r.sub,r.tgt,r.fc]).filter(x=>!isNaN(x)).concat([t]);
+  const lo=Math.min(...ds),hi=Math.max(...ds),pad=(hi-lo)*0.03||864e5;
+  return {rows,sum,lo:lo-pad,hi:hi+pad,today:t};
+}
+function pct(m,x){return Math.max(0,Math.min(100,(x-m.lo)/(m.hi-m.lo)*100))}
+function timeline(m,r){
+  const a=!isNaN(r.sub)?pct(m,r.sub):0,end=!isNaN(r.tgt)?r.tgt:(!isNaN(r.fc)?r.fc:r.sub),b=pct(m,end);
+  const dn=Math.max(a,Math.min(b,a+(b-a)*(r.stage/(STAGES.length-1))));
+  let h=`<div class="tl"><div class="span" style="left:${a}%;width:${Math.max(b-a,0.5)}%"></div><div class="done" style="left:${a}%;width:${dn-a}%;background:var(--${STATUS_CLS[r.status]==='warn'?'warn':STATUS_CLS[r.status]==='bad'?'bad':'ok'})"></div>`;
+  if(!isNaN(r.tgt))h+=`<div class="tgt" style="left:${pct(m,r.tgt)}%" title="Target ${esc(r.tgt0)}"></div>`;
+  if(r.slip>0)h+=`<div class="fc" style="left:${pct(m,r.fc)}%" title="Forecast ${esc(r.fc0)} (${r.slip} days late)"></div>`;
+  return h+`<div class="today" style="left:${pct(m,m.today)}%"></div></div>`;
+}
+function axis(m){let h='';const d0=new Date(m.lo),d1=new Date(m.hi);let y=d0.getUTCFullYear(),q=Math.floor(d0.getUTCMonth()/3);
+  for(;;q++){if(q>3){q=0;y++}const x=Date.UTC(y,q*3,1);if(x>m.hi)break;if(x>=m.lo)h+=`<span style="left:${pct(m,x)}%">${y} Q${q+1}</span>`}return h}
+function filtered(m,f){const q=(f.q||'').toLowerCase();return m.rows.filter(r=>(!f.track||r.track===f.track)&&(!f.status||r.status===f.status)&&(!f.risk||r.risks.length||r.deps.length)&&(!q||(r.id+' '+r.name+' '+r.track+' '+r.owner+' '+r.dept).toLowerCase().includes(q)))}
+function rowsHtml(m,list,open){
+  if(!list.length)return '<tr><td colspan="7" class="empty">No initiatives match these filters.</td></tr>';
+  return list.map(r=>{const rc=r.risks.some(x=>x.sev==='bad')?'bad':r.risks.length?'warn':'';
+    const main=`<tr class="row" data-id="${esc(r.id)}"><td><b>${esc(r.name)}</b><div class="id">${esc(r.id)} · ${esc(r.owner)}</div></td><td>${esc(r.track)}</td><td>${esc(r.stageName)}</td><td><span class="pill ${STATUS_CLS[r.status]||'mut'}">${esc(r.status)}</span>${r.slip>0?`<div class="slip">+${r.slip}d vs target</div>`:r.late?'<div class="slip">Past target</div>':''}</td><td>${r.risks.length?`<span class="pill ${r.risks.some(x=>x.sev==='bad')?'bad':'warn'}">${r.risks.length}</span>`:'<span class="id">none</span>'}</td><td>${r.deps.length||'<span class="id">none</span>'}</td><td>${timeline(m,r)}</td></tr>`;
+    if(open!==r.id)return main;
+    return main+`<tr class="detail"><td colspan="7"><b>Risks</b>${r.risks.length?'<ul>'+r.risks.map(x=>`<li>${esc(x.text)}</li>`).join('')+'</ul>':' none recorded'}<div style="margin-top:8px"><b>Depends on</b>${r.deps.length?'<ul>'+r.deps.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':' nothing recorded'}</div><div class="id" style="margin-top:8px">Submitted ${esc(r.sub0||'')} · Target ${esc(r.tgt0||'')} · Forecast ${esc(r.fc0||'')} · ${esc(r.dept)}</div></td></tr>`}).join('');
+}
+function tilesHtml(s){const t=(v,l,c)=>`<div class="tile"><b${c?` style="color:var(--${c})"`:''}>${v}</b><span>${l}</span></div>`;
+  return t(s.total,'AI initiatives')+t(s.ok,'On track','ok')+t(s.atRisk,'At risk or blocked',s.atRisk?'bad':'')+t(s.slipping,'Forecast later than target',s.slipping?'warn':'')+t(s.withRisk,'With open risks or dependencies')}
+/* ---- Dependencies: parse the recorded dependency text, link it to initiatives or capabilities where an ID is named. ---- */
+function depModel(state,today){
+  const P=((state&&state.P)||[]).filter(p=>p.status!=='Merged'&&p.status!=='draft'),CAPS=(state&&state.CAPS)||[];
+  const byId=Object.fromEntries(P.map(p=>[p.id,p])),capById=Object.fromEntries(CAPS.map(c=>[c.id,c]));
+  const out=[],usedBy={};
+  P.forEach(p=>(p.deps||[]).forEach(text=>{
+    const ids=String(text).match(/\b(?:AI-\d+|C\d+)\b/g)||[];let up=null,cap=null;
+    ids.forEach(id=>{if(byId[id]&&id!==p.id&&!up)up=byId[id];else if(capById[id]&&!cap)cap=capById[id]});
+    if(!up&&cap&&byId[cap.src]&&cap.src!==p.id)up=byId[cap.src];
+    const kind=up?'Initiative':cap?'Capability':'External or unlinked';const why=[];
+    if(up){usedBy[up.id]=(usedBy[up.id]||0)+1;
+      if(up.status==='Blocked'||up.status==='At risk')why.push('Upstream is '+up.status.toLowerCase());
+      const fc=day(up.fc||up.target),tg=day(p.target);if(!isNaN(fc)&&!isNaN(tg)&&fc>tg)why.push('Upstream forecast '+(up.fc||up.target)+' is after this target '+p.target);
+      if(up.stage<p.stage)why.push('Upstream is at an earlier stage ('+(STAGES[up.stage]||'')+')')}
+    if(cap&&cap.state&&cap.state!=='Published')why.push('Capability is '+cap.state.toLowerCase());
+    const note=!up&&!cap?'Not linked to an owner or date; confirm with the initiative owner':'';
+    out.push({from:p,text:String(text),kind,up,cap,why,note});
+  }));
+  out.sort((a,b)=>b.why.length-a.why.length||String(a.from.id).localeCompare(b.from.id));
+  const top=Object.entries(usedBy).map(([id,n])=>({p:byId[id],n})).sort((a,b)=>b.n-a.n).slice(0,5);
+  return {deps:out,top,sum:{total:out.length,linked:out.filter(d=>d.up||d.cap).length,external:out.filter(d=>!d.up&&!d.cap).length,flagged:out.filter(d=>d.why.length).length}};
+}
+function depHtml(dm){
+  const t=(v,l,c)=>`<div class="tile"><b${c?` style="color:var(--${c})"`:''}>${v}</b><span>${l}</span></div>`,s=dm.sum;
+  let h=`<div class="tiles" style="grid-template-columns:repeat(4,1fr)">${t(s.total,'Dependencies recorded')}${t(s.linked,'Linked to an initiative or capability')}${t(s.external,'External or not linked',s.external?'warn':'')}${t(s.flagged,'Need attention',s.flagged?'bad':'')}</div>`;
+  if(!dm.deps.length)return h+'<div class="card" style="margin-top:16px"><div class="empty">No dependencies recorded.</div></div>';
+  h+=`<div class="card" style="margin-top:16px"><table><thead><tr><th>Initiative</th><th>Depends on</th><th>Type</th><th>Upstream</th><th>Concern</th></tr></thead><tbody>`+dm.deps.map(d=>`<tr><td><b>${esc(d.from.name)}</b><div class="id">${esc(d.from.id)} · target ${esc(d.from.target||'')}</div></td><td>${esc(d.text)}</td><td>${esc(d.kind)}</td><td>${d.up?`${esc(d.up.id)} ${esc(d.up.name)}<div><span class="pill ${STATUS_CLS[d.up.status]||'mut'}">${esc(d.up.status)}</span> <span class="id">${esc(STAGES[d.up.stage]||'')}</span></div>`:d.cap?`${esc(d.cap.id)} ${esc(d.cap.name)}<div class="id">${esc(d.cap.state||'')}</div>`:'<span class="id">none</span>'}</td><td>${d.why.length?d.why.map(w=>`<div class="slip" style="font-weight:500">${esc(w)}</div>`).join(''):d.note?`<span class="id">${esc(d.note)}</span>`:'<span class="id">none</span>'}</td></tr>`).join('')+'</tbody></table></div>';
+  if(dm.top.length)h+=`<h2 class="sec">Most depended on</h2><div class="card"><table><tbody>`+dm.top.map(x=>`<tr><td><b>${esc(x.p.name)}</b><div class="id">${esc(x.p.id)}</div></td><td>${x.n} initiative${x.n===1?'':'s'} depend${x.n===1?'s':''} on it</td><td><span class="pill ${STATUS_CLS[x.p.status]||'mut'}">${esc(x.p.status)}</span></td></tr>`).join('')+'</tbody></table></div>';
+  return h;
+}
+/* ---- Reusable initiatives: capabilities that came from an initiative and can be adopted by other tracks. ---- */
+function reuseModel(state){
+  const P=((state&&state.P)||[]).filter(p=>p.status!=='Merged'&&p.status!=='draft'),byId=Object.fromEntries(P.map(p=>[p.id,p])),tools=((state&&state.REG)||{}).tools||[];
+  const rows=((state&&state.CAPS)||[]).filter(c=>c.reusable!=='No'&&byId[c.src]).map(c=>{
+    const src=byId[c.src],ad=Object.entries(c.ad||{}),live=ad.filter(a=>a[1]==='live').length;
+    const consumers=P.filter(p=>p.id!==src.id&&((p.cons||[]).includes(c.id)||(p.deps||[]).some(d=>String(d).includes('('+c.id+')')||String(d).includes('('+src.id+')')))).map(p=>p.id);
+    return {cap:c,src,adoption:ad,live,consumers,tools:tools.filter(t=>t.capId===c.id)};
+  }).sort((a,b)=>b.adoption.length-a.adoption.length||b.consumers.length-a.consumers.length||String(a.cap.name).localeCompare(b.cap.name));
+  return {rows,sum:{total:rows.length,published:rows.filter(r=>r.cap.state==='Published').length,multi:rows.filter(r=>r.adoption.length>=2).length,pending:rows.filter(r=>r.cap.state!=='Published').length}};
+}
+function reuseHtml(rm){
+  const t=(v,l)=>`<div class="tile"><b>${v}</b><span>${l}</span></div>`,s=rm.sum;
+  let h=`<div class="tiles" style="grid-template-columns:repeat(4,1fr)">${t(s.total,'Reusable capabilities from initiatives')}${t(s.published,'Published')}${t(s.multi,'Used or planned in 2+ tracks')}${t(s.pending,'Not yet published')}</div>`;
+  if(!rm.rows.length)return h+'<div class="card" style="margin-top:16px"><div class="empty">No reusable capabilities recorded yet.</div></div>';
+  return h+`<div class="card" style="margin-top:16px"><table><thead><tr><th>Capability</th><th>From initiative</th><th>Domain</th><th>State</th><th>Adoption by track</th><th>Used by</th></tr></thead><tbody>`+rm.rows.map(r=>`<tr><td><b>${esc(r.cap.name)}</b><div class="id">${esc(r.cap.id)} · ${esc(r.cap.cat||'')} · ${esc(r.cap.mat||'')}${r.tools.length?' · '+r.tools.length+' registered tool'+(r.tools.length===1?'':'s'):''}</div></td><td>${esc(r.src.name)}<div class="id">${esc(r.src.id)} · ${esc(r.src.track||'')}</div></td><td>${esc(r.cap.dom||'Not mapped')}</td><td><span class="pill ${r.cap.state==='Published'?'ok':'warn'}">${esc(r.cap.state||'')}</span></td><td>${r.adoption.length?r.adoption.map(a=>`<span class="chip">${esc(a[0])}: ${esc(a[1])}</span>`).join(''):'<span class="id">none recorded</span>'}</td><td>${r.consumers.length?r.consumers.map(esc).join(', '):'<span class="id">none recorded</span>'}</td></tr>`).join('')+'</tbody></table></div><p class="legend">Before building something similar, check here and reuse or extend it. Adoption comes from the capability catalogue and is only as current as its owners keep it.</p>';
+}
+window.__lead={model,filtered,rowsHtml,tilesHtml,timeline,axis,depModel,depHtml,reuseModel,reuseHtml};
+if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('rows')){
+  const $=id=>document.getElementById(id);let M=null,OPEN=null;const F={track:'',status:'',risk:false,q:''};
+  let RAW=null;const draw=()=>{$('tiles').innerHTML=tilesHtml(M.sum);$('rows').innerHTML=rowsHtml(M,filtered(M,F),OPEN);$('axis').innerHTML=axis(M)};
+  const tab=t=>{document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['time','dep','reuse'].forEach(x=>$('v-'+x).hidden=x!==t);$('legend').hidden=t!=='time';if(t==='dep')$('v-dep').innerHTML=depHtml(depModel(RAW,''));if(t==='reuse')$('v-reuse').innerHTML=reuseHtml(reuseModel(RAW));if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)};
+  document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)});
+  fetch('/api/state',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
+    const today=new Date().toISOString().slice(0,10);RAW=j.state;M=model(j.state,today);
+    const tr=[...new Set(M.rows.map(r=>r.track).filter(Boolean))].sort(),st=[...new Set(M.rows.map(r=>r.status))];
+    $('ftrack').innerHTML='<option value="">All tracks</option>'+tr.map(x=>`<option>${esc(x)}</option>`).join('');
+    $('fstatus').innerHTML='<option value="">All statuses</option>'+st.map(x=>`<option>${esc(x)}</option>`).join('');
+    $('sub').textContent='Read-only summary of every active AI initiative · as of '+today+' · revision '+j.rev;
+    $('ftrack').onchange=e=>{F.track=e.target.value;draw()};$('fstatus').onchange=e=>{F.status=e.target.value;draw()};
+    $('frisk').onchange=e=>{F.risk=e.target.checked;draw()};$('fq').oninput=e=>{F.q=e.target.value;draw()};
+    $('rows').onclick=e=>{const tr=e.target.closest('tr.row');if(!tr)return;OPEN=OPEN===tr.dataset.id?null:tr.dataset.id;draw()};
+    draw();const h=location.hash.slice(1);if(h==='dep'||h==='reuse')tab(h);
+  }).catch(e=>{$('sub').textContent='Could not load the data ('+e.message+'). Open this page from the Hub address.'});
+}
+</script></body></html>

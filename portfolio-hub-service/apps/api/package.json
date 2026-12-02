@@ -1,0 +1,14 @@
+{
+  "name": "@hub/api",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "AI Portfolio Hub API: serves the web app, enforces permissions, stores data, runs the agent.",
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node test/smoke.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "optionalDependencies": { "pg": "^8.13.0" },
+  "engines": { "node": ">=22.18" }
+}

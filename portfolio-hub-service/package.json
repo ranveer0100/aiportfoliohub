@@ -1,0 +1,26 @@
+{
+  "name": "ai-portfolio-hub",
+  "version": "0.2.0",
+  "private": true,
+  "description": "AI Portfolio Hub: web app, API and shared core, as one workspace.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "start": "node apps/api/src/server.ts",
+    "dev:api": "node --watch apps/api/src/server.ts",
+    "dev:web": "npm run dev -w @hub/web",
+    "build": "npm run build -w @hub/web",
+    "test": "node --test packages/core/test/*.test.ts apps/api/test/*.test.ts && node apps/api/test/smoke.ts && node apps/api/test/sso.e2e.ts",
+    "typecheck": "npm run typecheck -w @hub/core -w @hub/api -w @hub/web",
+    "ci": "npm run typecheck && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "@types/node": "^22.0.0"
+  }
+}

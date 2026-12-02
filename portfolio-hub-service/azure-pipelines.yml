@@ -1,0 +1,16 @@
+# Azure DevOps equivalent of .github/workflows/ci.yml. Use whichever matches your CI system and delete the other.
+# Not yet run: confirm the CI system before relying on this file.
+trigger: [main]
+pr: [main]
+pool: { vmImage: ubuntu-latest }
+steps:
+  - task: NodeTool@0
+    inputs: { versionSpec: '22.x' }
+  - script: npm install --no-audit --no-fund
+    displayName: Install
+  - script: npm run typecheck
+    displayName: Type-check
+  - script: npm test
+    displayName: Unit and end-to-end tests
+  - script: npm run build
+    displayName: Build the web app
