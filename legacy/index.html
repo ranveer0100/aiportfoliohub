@@ -736,7 +736,7 @@ function renderNav(){
 /* ---------- header with AI search ---------- */
 function header(title,sub){
   return `<div class="top"><div><h1>${title}</h1><p>${sub}</p></div>
-  ${S.view==='domains'?`<div class="ask"><form data-form="ask" autocomplete="off"><span class="aimark">${AISVG}Ask</span><input id="askq" type="text" placeholder="Ask the portfolio, e.g. what overlaps with document extraction?" aria-label="Ask the portfolio"><button class="btn sm ai" type="submit">Search</button></form>${S.askOpen?`<div class="askpanel" id="askpanel">${esc(S.askHtml)}</div>`:''}</div>`:''}</div>`;
+  ${S.view==='domains'?`<div class="ask"><form data-form="ask" autocomplete="off"><span class="aimark">${AISVG}Ask</span><input id="askq" type="text" placeholder="Ask the portfolio, e.g. what overlaps with document extraction?" aria-label="Ask the portfolio"><button class="btn sm ai" type="submit">Search</button></form>${S.askOpen?`<div class="askpanel" id="askpanel">${S.askHtml}</div>`:''}</div>`:''}</div>`;
 }
 
 /* ---------- DASHBOARD ---------- */
@@ -815,7 +815,7 @@ function dashboard(){
   <div class="block" style="margin-top:16px">
     <h2>Where every initiative sits in the lifecycle</h2>
     <p class="sub">${total} initiatives from intake to scale. Bar colour shows delivery health.</p>
-    <div class="pipe">${esc(pipe)}</div><div class="plabels">${esc(plabels)}</div>
+    <div class="pipe">${pipe}</div><div class="plabels">${plabels}</div>
     <div class="legend"><span><i style="background:var(--brand)"></i>On track</span><span><i style="background:#E0A445"></i>At risk</span><span><i style="background:var(--bad)"></i>Blocked</span><span><i style="background:var(--muted);opacity:.45"></i>Awaiting review</span></div>
   </div>
 
@@ -831,27 +831,27 @@ function dashboard(){
   </div>
 
   <div class="grid g3">
-    <div class="block"><h2>By department</h2><p class="sub">Select a bar to filter.</p><div class="bars">${esc(dbars)}</div></div>
-    <div class="block"><h2>By product track</h2><p class="sub">Where the work lands.</p><div class="bars">${esc(tbars)}</div>
-      <h2 style="margin-top:22px;font-size:18px">Who is driving</h2><p class="sub">Most active initiators</p><div class="rowlist">${esc(iniList)}</div></div>
+    <div class="block"><h2>By department</h2><p class="sub">Select a bar to filter.</p><div class="bars">${dbars}</div></div>
+    <div class="block"><h2>By product track</h2><p class="sub">Where the work lands.</p><div class="bars">${tbars}</div>
+      <h2 style="margin-top:22px;font-size:18px">Who is driving</h2><p class="sub">Most active initiators</p><div class="rowlist">${iniList}</div></div>
     <div class="block"><h2>Portfolio movement</h2><p class="sub">Submitted and reached production, by month.</p>
-      <div class="mini">${esc(mini)}</div>
+      <div class="mini">${mini}</div>
       <div class="legend" style="margin:0 0 6px"><span><i style="background:var(--brand)"></i>Submitted</span><span><i style="background:#E0A445"></i>Reached production</span></div>
-      <div class="feed">${esc(feed)}</div></div>
+      <div class="feed">${feed}</div></div>
   </div>
 
   <div class="grid geq">
     <div class="block"><h2>2027 revenue deck exposure</h2><p class="sub">${deck.length} of ${total} initiatives are in the 2027 revenue deck. ${deckRisk.length} need attention.</p>
       <div class="stackbar"><i style="flex:${deck.filter(p=>p.stage>=6).length};background:var(--ok)"></i><i style="flex:${deck.filter(p=>p.stage>=3&&p.stage<6&&!deckRisk.includes(p)).length};background:var(--brand)"></i><i style="flex:${deck.filter(p=>p.stage<3&&!deckRisk.includes(p)).length};background:var(--muted);opacity:.45"></i><i style="flex:${deckRisk.length};background:var(--bad)"></i></div>
       <div class="legend" style="margin:0 0 12px"><span><i style="background:var(--ok)"></i>In production or beyond</span><span><i style="background:var(--brand)"></i>Building or testing</span><span><i style="background:var(--muted);opacity:.45"></i>Early stage</span><span><i style="background:var(--bad)"></i>Needs attention</span></div>
-      <div class="rowlist">${esc(deckList)}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="filter" data-k="rev" data-v="Yes">See all deck initiatives</button></p></div>
-    <div class="block"><h2>By category tag</h2><p class="sub">The business reason behind each initiative.</p><div class="bars">${esc(catBars)}</div>
-      <h2 style="margin-top:22px;font-size:18px">By platform and stack</h2><p class="sub">Main technology behind each initiative.</p><div class="bars">${esc(famBars)}</div></div>
+      <div class="rowlist">${deckList}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="filter" data-k="rev" data-v="Yes">See all deck initiatives</button></p></div>
+    <div class="block"><h2>By category tag</h2><p class="sub">The business reason behind each initiative.</p><div class="bars">${catBars}</div>
+      <h2 style="margin-top:22px;font-size:18px">By platform and stack</h2><p class="sub">Main technology behind each initiative.</p><div class="bars">${famBars}</div></div>
   </div>
 
   <div class="grid geq">
-    <div class="block"><h2>Duplicates and overlaps to review</h2><p class="sub">Matched by Claude against all initiatives. The board decides.</p><div class="rowlist">${esc(dupList)}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="queue">Open review queue</button></p></div>
-    <div class="block"><h2>Reuse opportunities</h2><p class="sub">Existing capabilities that could shorten delivery.</p><div class="rowlist">${esc(reuseList)}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="catalogue">Browse the catalogue</button></p></div>
+    <div class="block"><h2>Duplicates and overlaps to review</h2><p class="sub">Matched by Claude against all initiatives. The board decides.</p><div class="rowlist">${dupList}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="queue">Open review queue</button></p></div>
+    <div class="block"><h2>Reuse opportunities</h2><p class="sub">Existing capabilities that could shorten delivery.</p><div class="rowlist">${reuseList}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="catalogue">Browse the catalogue</button></p></div>
   </div>
 
   <div class="block" style="margin-top:16px"><h2>Cross-product adoption</h2>
@@ -1944,7 +1944,7 @@ function podPanel(){
   return `<div class="block"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2>MCP Pod goals</h2><span class="pill ai">${esc(pi.text)}</span></div>
   <p class="sub">The pod runs ${POD.start} to ${POD.end} (4 weeks) and standardises how product groups create MCP servers and register tools. Status shows where the Hub's data stands today; it is not a sign-off.</p>
   <div style="overflow-x:auto"><table class="bftab"><tr><th>Type</th><th>Goal</th><th>Where we are</th><th>Status</th></tr>${G.map(g=>`<tr><td class="muted">${esc(g.k)}</td><td>${esc(g.g)}</td><td>${esc(g.m)}<div class="muted" style="font-size:12.5px;margin-top:3px">${esc(g.n)}</div></td><td><span class="pill ${g.s==='warn'?'warn':g.s==='ok'?'ok':g.s==='info'?'info':'mute'}">${g.s==='warn'?'Needs attention':g.s==='ok'?'Met':g.s==='info'?'In progress':'Not measured'}</span></td></tr>`).join('')}</table></div>
-  <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:500">Template coverage by product and cloud</summary><div style="margin-top:8px">${esc(matrix)}</div></details></div>`;
+  <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:500">Template coverage by product and cloud</summary><div style="margin-top:8px">${matrix}</div></details></div>`;
 }
 function podStrip(){
   const pi=podInfo(),G=podGoals();const met=G.filter(g=>g.s==='ok').length,att=G.filter(g=>g.s==='warn').length;
@@ -2105,7 +2105,7 @@ function commonFlow(){
    ['6','Expose','As MCP, API, agent or library, one or several',exposed+' of '+caps.length+' capabilities'+(regPending?', '+regPending+' to map':''),['gotab','tools'],regPending?'todo':''],
    ['7','Approve and track','Gates, delivery and status',active().filter(p=>p.stage>=6).length+' live',['go','portfolio'],''],
    ['8','Reuse and adopt','Open requests that can build on existing capabilities',reuseN+' reuse opportunities, '+adopted+' adopted',['kpi','reuse'],'']];
-  const one=x=>{const inner=`<span class="wn">Step ${x[0]}</span><b>${x[1]}</b><span class="ws">${esc(x[2])}</span>${x[3]?`<span class="ws" style="color:var(--brand);font-weight:500">${esc(x[3])}</span>`:''}`;const a=x[4];return a?`<button type="button" class="wfst ${x[5]||''}" data-a="${a[0]}" data-${a[0]==='kpi'?'k':'v'}="${a[1]}">${inner}</button>`:`<div class="wfst auto">${esc(inner)}</div>`};
+  const one=x=>{const inner=`<span class="wn">Step ${x[0]}</span><b>${x[1]}</b><span class="ws">${esc(x[2])}</span>${x[3]?`<span class="ws" style="color:var(--brand);font-weight:500">${esc(x[3])}</span>`:''}`;const a=x[4];return a?`<button type="button" class="wfst ${x[5]||''}" data-a="${a[0]}" data-${a[0]==='kpi'?'k':'v'}="${a[1]}">${inner}</button>`:`<div class="wfst auto">${inner}</div>`};
   return `<div class="block" style="margin-top:16px"><h2>Workflow</h2><p class="sub">One flow for every capability, from submission to reuse. MCP is one way to expose it. Each step opens the place where that work is done. Counts are live.</p><div class="wfbar">${st.map(one).join('')}</div></div>`;
 }
 /* ---------- reuse or extend a registered tool ---------- */
@@ -2761,7 +2761,7 @@ function kpiTiles(){
   const d=kd();
   const inProd=d.A.filter(p=>p.stage>=6).length;
   const blocked=d.A.filter(p=>p.status==='Blocked').length;
-  const T=(k,cls,n,label,note,viz)=>`<button class="tile ${cls}" type="button" data-a="kpi" data-k="${k}"><b>${n}</b><div class="tv">${esc(viz)}</div><span class="tl1">${esc(label)}</span><small>${note}</small><em class="go">Open view →</em></button>`;
+  const T=(k,cls,n,label,note,viz)=>`<button class="tile ${cls}" type="button" data-a="kpi" data-k="${k}"><b>${n}</b><div class="tv">${viz}</div><span class="tl1">${esc(label)}</span><small>${note}</small><em class="go">Open view →</em></button>`;
   return T('total','',d.total,'Total initiatives',inProd+' in production or beyond',vizTotal())
    +T('new','',d.newL.length,'New in 30 days',d.A.filter(p=>p.stage===0).length+' waiting for first review',vizNew())
    +T('risk','warnk',d.risk.length,'At risk or blocked',blocked+' blocked · dependencies mapped',vizRisk())
@@ -2795,7 +2795,7 @@ function vTotal(){
   const bub=`<table class="bub"><tr><th></th>${TRACKS.map(t=>`<th>${t}</th>`).join('')}<th>Total</th></tr>${DEPTS.map(dp=>`<tr><td>${dp}</td>${TRACKS.map(t=>{const n=A.filter(p=>p.dept===dp&&p.track===t).length;const s=n?14+n*9:0;return `<td>${n?`<button type="button" data-a="filter" data-k="dept" data-v="${esc(dp)}" data-k2="track" data-v2="${esc(t)}" title="${n} in ${esc(dp)} / ${esc(t)}"><i style="width:${s}px;height:${s}px">${n}</i></button>`:''}</td>`}).join('')}<td class="muted">${A.filter(p=>p.dept===dp).length}</td></tr>`).join('')}</table>`;
   const list=A.slice().sort((a,b)=>b.stage-a.stage||a.id.localeCompare(b.id)).map(p=>`<tr class="r" tabindex="0" data-a="open" data-id="${p.id}"><td><span class="nm">${esc(p.name)}</span><div class="id">${esc(p.id)}</div></td><td>${esc(p.track)}</td><td>${segs(p)}<span class="id">${esc(STAGES[p.stage])}</span></td><td>${pill(p.status)}</td><td>${revPill(p)}</td></tr>`).join('');
   return `<div class="grid geq" style="margin-top:0"><div class="block"><h2>Stage mix by product track</h2><p class="sub">Select a track to filter the full list.</p>${bars}${legend}</div>
-   <div class="block"><h2>Department by product track</h2><p class="sub">Bubble size shows how many initiatives. Select a bubble to filter.</p><div class="tablewrap">${esc(bub)}</div></div></div>
+   <div class="block"><h2>Department by product track</h2><p class="sub">Bubble size shows how many initiatives. Select a bubble to filter.</p><div class="tablewrap">${bub}</div></div></div>
    <div class="block" style="margin-top:16px"><h2>Every initiative, furthest along first</h2><p class="sub">Select a row for the full detail.</p><div class="tablewrap"><table class="pt" style="min-width:720px"><thead><tr><th>Initiative</th><th>Product track</th><th>Stage</th><th>Status</th><th>2027 deck</th></tr></thead><tbody>${list}</tbody></table></div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="portfolio">Open the full register</button></p></div>`;
 }
 
@@ -2812,7 +2812,7 @@ function vNew(){
   const cards=L.slice().reverse().map(p=>`<div class="rowitem" style="grid-template-columns:1fr auto"><div><button class="link" type="button" data-a="open" data-id="${p.id}"><span class="t">${esc(p.name)}</span></button><div class="d" style="margin-top:2px">${p.id} · ${esc(p.init)}, ${esc(p.dept)} · ${esc(p.track)} · submitted ${fd(p.sub)}</div><div style="margin-top:6px">${flagTags(p)||'<span class="muted">No overlaps found</span>'}</div></div><div style="text-align:right">${pill(p.status)}<div class="id muted" style="margin-top:4px;font-size:12.5px">${esc(STAGES[p.stage])}</div><div style="margin-top:4px"><span class="pill ${ovCls(ovStatus(p))}">${ovStatus(p)}</span></div></div></div>`).join('');
   return `<div class="block"><h2>Submissions over the last 30 days</h2><p class="sub">${L.length} new initiatives. ${flagged} of them overlap with existing work. Dot colour: red is a likely duplicate, amber is similar, blue has no overlap.</p>
     <div class="tline"><div class="axis"></div>${evs}${ticks}</div></div>
-   <div class="grid g2"><div class="block"><h2>Each new request</h2><p class="sub">Newest first, with what Claude found.</p><div class="rowlist">${esc(cards)}</div></div>
+   <div class="grid g2"><div class="block"><h2>Each new request</h2><p class="sub">Newest first, with what Claude found.</p><div class="rowlist">${cards}</div></div>
    <div class="block"><h2>Where the demand comes from</h2><p class="sub">By department</p><div class="bars">${bars(byDept)}</div><h2 style="margin-top:22px;font-size:18px">By product track</h2><p class="sub">&nbsp;</p><div class="bars">${bars(byTrack)}</div>
    <div class="rec" style="margin-top:16px">${L.filter(p=>p.stage===0).length} requests are still waiting for a first review. <button class="link" type="button" data-a="go" data-v="queue">Open the review queue</button></div></div></div>`;
 }
@@ -2834,8 +2834,8 @@ function vRisk(){
   const sharedHtml=shared.map(({p,dn})=>`<div class="rowitem"><div><button class="link" type="button" data-a="open" data-id="${p.id}"><span class="t">${esc(p.name)}</span></button><div class="d" style="margin-top:2px">${p.id} · ${STAGES[p.stage]} · ${dn.length} initiative${dn.length>1?'s':''} depend${dn.length>1?'':'s'} on it: ${dn.map(id=>`<button class="link" type="button" data-a="open" data-id="${id}">${id}</button>`).join(', ')}</div></div>${pill(p.status)}</div>`).join('');
   const reg=A.flatMap(p=>p.risks.map(([s,t])=>({p,s,t}))).sort((a,b)=>(a.s==='bad'?0:1)-(b.s==='bad'?0:1));
   const regRows=reg.map(({p,s,t})=>`<tr class="r" tabindex="0" data-a="open" data-id="${p.id}"><td><span class="pill ${s==='bad'?'bad':'warn'}">${s==='bad'?'Blocker':'Risk'}</span></td><td>${esc(t)}</td><td>${esc(p.name)}<div class="id">${esc(p.id)}</div></td><td>${p.deliv?esc(p.deliv):esc(p.biz)}</td></tr>`).join('');
-  return `<div class="grid g2" style="margin-top:0"><div class="block"><h2>Slip against target</h2><p class="sub">Days between the target set at intake and today's forecast.</p><div class="bars">${esc(slip)}</div></div>
-    <div class="block"><h2>Shared services others rely on</h2><p class="sub">If one of these slips, the initiatives listed slip with it.</p><div class="rowlist">${esc(sharedHtml)}</div></div></div>
+  return `<div class="grid g2" style="margin-top:0"><div class="block"><h2>Slip against target</h2><p class="sub">Days between the target set at intake and today's forecast.</p><div class="bars">${slip}</div></div>
+    <div class="block"><h2>Shared services others rely on</h2><p class="sub">If one of these slips, the initiatives listed slip with it.</p><div class="rowlist">${sharedHtml}</div></div></div>
    <div class="block" style="margin-top:16px"><h2>Dependency map</h2><p class="sub">Read left to right: what each initiative is waiting on, its risks, and who feels the delay.</p>${lanes}</div>
    <div class="block" style="margin-top:16px"><h2>Open risks and blockers</h2><p class="sub">Select a row to resolve items in the initiative.</p><div class="tablewrap"><table class="pt" style="min-width:680px"><thead><tr><th>Type</th><th>Description</th><th>Initiative</th><th>Owner to act</th></tr></thead><tbody>${regRows}</tbody></table></div></div>`;
 }
@@ -2883,7 +2883,7 @@ function vReuse(){
   return `${caps.some(c=>c.example)?'<div class="banner">The MCP rows are an illustrative example: Conduct and Cognition contribute one shared MCP server pattern, and PA, CR&A and EA are next to reuse it. Match scores are placeholders, not measurements.</div>':''}<div class="block" style="margin-top:0"><h2>From existing capability to open request</h2><p class="sub">Each line links a catalogue capability to an initiative that could build on it. Thicker lines are stronger matches. Select a request to open it.</p>
     <div class="svgwrap"><svg viewBox="0 0 920 ${H}" role="img" aria-label="Reuse flow" style="min-width:720px;width:100%">${edges}${lnodes}${rnodes}</svg></div></div>
    <div class="grid g2"><div class="block"><h2>Opportunities in detail</h2><p class="sub">${reuseF.length} open matches across ${inits.length} initiatives.</p><div class="tablewrap"><table class="pt" style="min-width:620px"><thead><tr><th>Initiative</th><th>Capability</th><th>Match</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-   <div class="block"><h2>Reuse already delivering</h2><p class="sub">Initiatives that built on a shared capability.</p><div class="rowlist">${esc(done)}</div></div></div>`;
+   <div class="block"><h2>Reuse already delivering</h2><p class="sub">Initiatives that built on a shared capability.</p><div class="rowlist">${done}</div></div></div>`;
 }
 
 function vShared(){
@@ -2899,7 +2899,7 @@ function vShared(){
   return `<div class="block" style="margin-top:0"><h2>Capability by product track</h2><p class="sub">Sorted by how widely each capability is used. The last column counts live · pilot · planned tracks.</p><div class="tablewrap"><table class="adopt" style="min-width:720px"><tr><th></th>${TRACKS.map(t=>`<th>${t}</th>`).join('')}<th>Live · Pilot · Planned</th></tr>${rows}</table></div>
    <div class="legend"><span><i class="ad live" style="width:12px;height:12px"></i>Live</span><span><i class="ad pilot" style="width:12px;height:12px"></i>Pilot</span><span><i class="ad planned" style="width:12px;height:12px;background:none"></i>Planned</span></div></div>
    <div class="grid geq"><div class="block"><h2>Coverage by product track</h2><p class="sub">Capabilities live, in pilot and planned in each track.</p>${tbars}${none.length?`<div class="rec" style="margin-top:14px">${none.join(' and ')} ${none.length>1?'have':'has'} no live AI capability yet.</div>`:''}</div>
-   <div class="block"><h2>Next expansions</h2><p class="sub">Capabilities already live somewhere that are planned for another track.</p><div class="rowlist">${esc(expHtml)}</div></div></div>`;
+   <div class="block"><h2>Next expansions</h2><p class="sub">Capabilities already live somewhere that are planned for another track.</p><div class="rowlist">${expHtml}</div></div></div>`;
 }
 
 /* ---------- ASK AI ---------- */

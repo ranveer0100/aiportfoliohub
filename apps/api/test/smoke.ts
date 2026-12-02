@@ -211,7 +211,7 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
 
   /* ---- built web app is served with real page URLs; legacy stays at /legacy ---- */
   const dist = tmp(); fs.mkdirSync(path.join(dist, 'assets')); fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><title>WEBAPP</title><script type="module" src="/assets/app-abc.js"></script>'); fs.writeFileSync(path.join(dist, 'assets', 'app-abc.js'), 'console.log(1)');
-  const w = start({ DATA_DIR: tmp(), API_TOKEN: TOKEN, SEED: 'sample', WEB_DIST: dist }); await w.ready;
+  const w = start({ DATA_DIR: tmp(), API_TOKEN: TOKEN, SEED: 'sample', WEB_DIST: dist, UI: 'react' }); await w.ready;
   r = await fetch(w.base + '/'); let wt = await r.text(); const csp = r.headers.get('content-security-policy') || '';
   ok(r.status === 200 && /WEBAPP/.test(wt) && /script-src 'self'/.test(csp) && !/unsafe-inline'?;? ?(style|img|font)/.test(csp.split('script-src')[1].split(';')[0]), 'built web app is served at / with a strict script policy');
   r = await fetch(w.base + '/common'); ok(r.status === 200 && /WEBAPP/.test(await r.text()), 'page URLs fall back to the app so refresh and links work');

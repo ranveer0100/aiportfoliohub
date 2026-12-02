@@ -186,7 +186,7 @@ function page(me) {
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.map': 'application/json' };
 const WEB_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
-const hasWeb = () => fs.existsSync(path.join(WEB_DIST, 'index.html'));
+const hasWeb = () => cfg.UI === 'react' && fs.existsSync(path.join(WEB_DIST, 'index.html'));
 /** Serves the built React app. Unknown paths without a file extension fall back to index.html so page URLs work on refresh. */
 function sendWeb(res: http.ServerResponse, p: string) {
   let rel = decodeURIComponent(p).replace(/^\/+/, '');
