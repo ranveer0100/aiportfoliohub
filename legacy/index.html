@@ -916,37 +916,34 @@ function fieldHtml(id,label,type,opts){
   return `<div class="field${err}${type==='textarea'?' full':''}"><label for="d_${id}">${label}</label>${inner}${err?'<small style="color:var(--bad)">Required</small>':''}</div>`;
 }
 function intake(){
-  return `${header('Submit an AI initiative','Tell us what you plan to build. Claude checks it against every existing and in-flight initiative before it reaches the board.')}
-  <div class="intake">
-   <div class="block"><h2>Initiative details</h2><p class="sub">Takes about three minutes. Similar work appears on the right as you type.</p>
-    <div class="form"><div class="field full"><label for="d_kw">Search existing initiatives by keyword</label><input id="d_kw" data-d="kw" type="text" autocomplete="off" placeholder="For example: ticket triage, invoice extraction" value="${esc(S.draft.kw||'')}"><small class="muted">Check whether something similar already exists before you describe your own.</small></div></div>
-    <div id="selbox" style="margin-top:12px">${selBoxHtml()}</div>
-    <div class="form">
-     ${fieldHtml('name','Initiative name','text')}
-     ${fieldHtml('init','Your name (initiating person)','text')}
-     ${fieldHtml('problem','Problem statement','textarea')}
-     ${fieldHtml('dept','Department','select',DEPTS)}
-     ${fieldHtml('track','Product track','select',TRACKS)}
-     ${fieldHtml('biz','Business owner','text')}
-     ${fieldHtml('deliv','Delivery owner (if known)','text')}
-     ${provHtml()}
-     ${fieldHtml('plat','Platform / stack','select',PLATFORMS)}
-     ${fieldHtml('tag','Category tag','select',CATEGORIES)}
-     ${fieldHtml('rev','In the 2027 revenue deck?','select',['Yes','No','Not sure'])}
-     ${fieldHtml('target','Target go-live date','date')}
-     ${fieldHtml('related','Related initiatives (IDs, optional)','text')}
-     ${fieldHtml('outcome','Expected outcome','textarea')}
-    </div>
-    <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
-      <button class="btn primary" type="button" data-a="submit">Submit for review</button>
-      <button class="btn" type="button" data-a="sample">Fill with an example</button>
-      <button class="btn" type="button" data-a="resetdraft">Clear form</button>
-    </div>
+  const d=S.draft,sel=!!d.sel;
+  const hint=sel?`<p class="muted" style="margin:0 0 10px">Platform, category and domain come from ${esc(d.sel)}. Open <b>More details</b> only if yours differ.</p>`:'';
+  const more=`${fieldHtml('deliv','Delivery owner (if known)','text')}${provHtml()}${fieldHtml('plat','Platform / stack','select',PLATFORMS)}${fieldHtml('tag','Category tag','select',CATEGORIES)}${fieldHtml('rev','In the 2027 revenue deck?','select',['Yes','No','Not sure'])}${fieldHtml('related','Related initiatives (IDs, optional)','text')}${fieldHtml('outcome','Expected outcome','textarea')}`;
+  return `${header('Submit an AI initiative','Describe your idea. Claude checks it against existing initiatives, then you reuse or extend one, or submit something new.')}
+  <div class="block"><div class="muted" style="font-size:12.5px">Step 1 of 2</div><h2>Describe your idea and check what already exists</h2>
+   <p class="sub">Type keywords, a name and a sentence about the problem. Matches appear below as you type.</p>
+   <div class="form"><div class="field full"><label for="d_kw">Keywords</label><input id="d_kw" data-d="kw" type="text" autocomplete="off" placeholder="For example: ticket triage, invoice extraction" value="${esc(d.kw||'')}"></div>
+    ${fieldHtml('name','Initiative name','text')}
+    ${fieldHtml('problem','What problem will it solve?','textarea')}</div>
+   <div id="check" style="margin-top:14px">${checkHtml()}</div>
+  </div>
+  <div class="block" style="margin-top:16px"><div class="muted" style="font-size:12.5px">Step 2 of 2</div><h2>${sel?'Your request: '+(d.selMode==='Extend'?'extend ':'reuse ')+esc(d.sel):'Initiative details'}</h2>
+   <p class="sub">${sel?'Only the essentials are needed.':'Takes about three minutes.'}</p>${hint}
+   <div class="form">
+    ${fieldHtml('init','Your name (initiating person)','text')}
+    ${fieldHtml('dept','Department','select',DEPTS)}
+    ${fieldHtml('track','Product track','select',TRACKS)}
+    ${fieldHtml('biz','Business owner','text')}
+    ${fieldHtml('target','Target go-live date','date')}
    </div>
-   <div class="block checkpanel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Similarity check <span class="pill ai">Claude</span></h2>
-    <div id="check">${checkHtml()}</div>
-    <ol class="next"><li>Domain classification: Claude suggests domains from your capabilities, and you confirm them.</li><li>Similarity and reusability analysis: the scan covers initiatives, catalogue entries and the Tool Registry. It is saved with your submission.</li><li>Governance review: the board decides. Claude only recommends.</li><li>Exposure decision: expose each capability as a tool (MCP, API, agent or library), extend an existing one, or mark it not exposed. One capability can have several exposures.</li><li>Approval and tracking: the initiative gets a tracking ID (shown as a Jira ID, but the Hub is not connected to Jira yet), and each capability moves Proposed to Published as gates pass.</li></ol>
-   </div></div>`;
+   ${sel?`<details style="margin-top:12px"${S.errs.includes('prov')?' open':''}><summary style="cursor:pointer;font-weight:500">More details (optional)</summary><div class="form" style="margin-top:10px">${more}</div></details>`:`<div class="form" style="margin-top:12px">${more}</div>`}
+   <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+     <button class="btn primary" type="button" data-a="submit">Submit for review</button>
+     <button class="btn" type="button" data-a="sample">Fill with an example</button>
+     <button class="btn" type="button" data-a="resetdraft">Clear form</button>
+   </div>
+   <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">What happens after you submit</summary><ol class="next"><li>Domain classification: Claude suggests domains from your capabilities, and you confirm them.</li><li>Similarity and reusability analysis: the scan covers initiatives, catalogue entries and the Tool Registry. It is saved with your submission.</li><li>Governance review: the board decides. Claude only recommends.</li></ol></details>
+  </div>`;
 }
 function recText(m){
   const top=m.inits[0],cap=m.caps[0];
@@ -959,14 +956,15 @@ function sampleDraft(){
   S.draft={name:'Supplier bill data capture',problem:'Operations staff type supplier bill details into the payments system by hand, which causes mistakes and late payments.',init:'Shreya Kulkarni',dept:'Operations',track:'Risk Intelligence',biz:'Manoj Bhat',deliv:'',prov:[{name:'Supplier bill extraction',type:'Document Extraction',newType:'',dom:'Intelligent Enrichment',reusable:'Unsure',inp:'Supplier bill image or PDF',out:'Structured bill fields with confidence'}],cons:[],doms:[],cap:'',outcome:'Capture bill fields automatically and cut late payments.',target:'2027-02-26',plat:'Azure Document Intelligence · Python',tag:'Cost reduction',rev:'No',related:''};
 }
 function submitDraft(){
-  const d=S.draft;const req=['name','problem','init','dept','track','biz','tag','rev','target'].concat(d.sel?[]:['outcome']);
+  const d=S.draft;const req=d.sel?['name','problem','init','dept','track','biz','target']:['name','problem','init','dept','track','biz','tag','rev','target','outcome'];
   S.errs=req.filter(k=>!String(d[k]||'').trim());
   if(d.sel){if((d.selScope||'').trim().length<KW_MIN)S.errs.push('selScope');if((d.selValue||'').trim().length<KW_MIN)S.errs.push('selValue');if(d.selMode==='Extend'&&(d.selCaps||'').trim().length<KW_MIN)S.errs.push('selCaps')}
   const rows=usedRows(d);
   const rowsOk=rows.length&&rows.every(r=>rowType(r)&&(domOfType(rowType(r))||r.dom)&&r.inp.trim()&&r.out.trim());
-  if(!(rows.length?rowsOk:d.cons.length))S.errs.push('prov');
+  if(d.sel?(rows.length&&!rowsOk):!(rows.length?rowsOk:d.cons.length))S.errs.push('prov');
   if(S.errs.length){render();toast(S.errs.some(k=>k.startsWith('sel'))?'Describe the additional scope, capabilities and incremental value to submit.':'Complete the highlighted fields to submit.');return}
-  const cap=dcap(d);
+  const par=d.sel?byId(d.sel):null;
+  const cap=dcap(d)||(par?par.cap:'');
   const ov=overlapCheck(draftCandidate(d));const flags=flagsFromOverlap(ov);const scanned=active().length;
   const sm=strongMatch(ov);
   if(!reuseOk(sm,d)){S.errs=['reuse'];render();toast('A close match exists ('+sm.ref+'). Record a reuse decision in the similarity check to submit.');return}
@@ -977,7 +975,7 @@ function submitDraft(){
     const capId=r.reusable==='No'?null:mkStub({id:pid,name:d.name,dept:d.dept,outcome:d.outcome},{name:r.name||d.name,type,dom:rd,inp:r.inp,out:r.out,reusable:r.reusable});
     return {type,capId,dom:rd,reusable:r.reusable};
   });
-  const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome||(d.sel?(d.selValue||'').trim():''),roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')').concat(d.sel?[(d.selMode==='Extend'?'Extends ':'Reuses ')+d.selName+' ('+d.sel+')']:[]),flags,log:[],gate:{},plat:d.plat||'To be confirmed',tag:d.tag,rev:d.rev==='Yes'?'Yes':'No',related:[...new Set([...(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),...(d.sel?[d.sel]:[])])],follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom)].filter(Boolean))],scan:scanSummary(ov),reuse:d.sel?{decision:d.selMode==='Extend'?'Extend the existing work':'Reuse as is',ref:d.sel,name:d.selName,score:+d.selScore||0,kind:'initiative',scope:(d.selScope||'').trim(),capabilities:(d.selCaps||'').trim(),value:(d.selValue||'').trim(),why:selWhy(d),at:TODAY,by:d.init}:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
+  const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome||(d.sel?(d.selValue||'').trim():''),roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')').concat(d.sel?[(d.selMode==='Extend'?'Extends ':'Reuses ')+d.selName+' ('+d.sel+')']:[]),flags,log:[],gate:{},plat:d.plat||(par&&par.plat)||'To be confirmed',tag:d.tag||(par?par.tag:''),rev:d.rev==='Yes'?'Yes':'No',related:[...new Set([...(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),...(d.sel?[d.sel]:[])])],follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom),...(par&&!rows.length?(par.domTags||[]):[])].filter(Boolean))],scan:scanSummary(ov),reuse:d.sel?{decision:d.selMode==='Extend'?'Extend the existing work':'Reuse as is',ref:d.sel,name:d.selName,score:+d.selScore||0,kind:'initiative',scope:(d.selScope||'').trim(),capabilities:(d.selCaps||'').trim(),value:(d.selValue||'').trim(),why:selWhy(d),at:TODAY,by:d.init}:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
   P.unshift(p);EVENTS.unshift([TODAY,p.id+' submitted by '+d.init+'.'+(flags.length?' Claude found '+flags.length+' match'+(flags.length>1?'es':'')+'.':'')+(prov.filter(r=>r.capId).length?' '+prov.filter(r=>r.capId).length+' capability stub'+(prov.filter(r=>r.capId).length>1?'s':'')+' added to the catalogue as Proposed.':''),p.id]);
   S.draft=emptyDraft();S.errs=[];S.follow=p.id;
   go('queue');toast(p.id+' submitted. Follow it under Catalog. Scanned '+scanned+' initiatives, '+liveCaps().length+' catalogue entries and '+(REG.tools.length+REG.servers.length)+' registry items'+(ov.same[0]?'. Closest: '+ov.same[0].id+' ('+ov.same[0].score+'%).':'.'));
@@ -1444,7 +1442,7 @@ function kwCard(r,terms,d){
    <div class="muted" style="font-size:12.5px">${[r.track,r.dept,r.owner?('owner '+r.owner):'',r.status,STAGES[r.stage]||'',r.target?('target '+fd(r.target)):''].filter(Boolean).map(esc).join(' · ')}</div>
    ${r.problem?`<div style="margin-top:4px">${kwMark(r.problem,terms)}</div>`:''}${(r.capabilities||[]).length?`<div style="margin-top:4px">${r.capabilities.map(c=>`<span class="chip">${kwMark(c,terms)}</span>`).join(' ')}</div>`:''}
    ${why?`<div class="muted" style="font-size:12.5px;margin-top:4px">${why}</div>`:''}
-   <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-a="selpick" data-id="${esc(r.id)}" data-m="Reuse" data-s="${r.score}">Reuse this</button><button class="btn sm" type="button" data-a="selpick" data-id="${esc(r.id)}" data-m="Extend" data-s="${r.score}">Extend this</button>${chosen?'<button class="btn sm" type="button" data-a="selclear">Clear selection</button>':''}</div></div>`;
+   ${chosen?selBoxHtml():`<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-a="selpick" data-id="${esc(r.id)}" data-m="Reuse" data-s="${r.score}">Reuse this</button><button class="btn sm" type="button" data-a="selpick" data-id="${esc(r.id)}" data-m="Extend" data-s="${r.score}">Extend this</button></div>`}</div>`;
 }
 /** The keyword box and the written description are scored separately, so a long description does not dilute the keywords. */
 function kwSearchAll(qs,limit){
@@ -1452,10 +1450,16 @@ function kwSearchAll(qs,limit){
   qs.forEach(q=>{const r=kwSearch(q,50);r.terms.forEach(t=>{if(!all.includes(t))all.push(t)});r.hits.forEach(h=>{const o=best.get(h.id);if(!o||h.score>o.score)best.set(h.id,h)})});
   return {terms:all,hits:[...best.values()].sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,limit||8)};
 }
+/** The chosen initiative always stays in the list, even if the person edits their text and it stops matching. */
+function kwPin(list,d){
+  if(!d.sel||list.some(r=>r.id===d.sel))return list;
+  const p=byId(d.sel);if(!p)return list;
+  return [{id:p.id,name:p.name,track:p.track||'',dept:p.dept||'',owner:p.init||'',status:p.status||'',stage:p.stage||0,target:p.target||'',problem:String(p.problem||'').slice(0,300),outcome:String(p.outcome||'').slice(0,200),capabilities:kwCaps(p),domains:p.domTags||[],kwScore:0,ovScore:0,matched:[],why:'',score:+d.selScore||0}].concat(list);
+}
 function kwResultsHtml(d,o,strong){
   const q=[d.kw,d.name,d.problem].join(' ');
-  const kw=kwSearchAll([d.kw||'',(d.name||'')+' '+(d.problem||'')].filter(x=>x.trim()));const list=kwMerge(kw,o);
-  if(!kwTerms(q).length)return '';
+  const kw=kwSearchAll([d.kw||'',(d.name||'')+' '+(d.problem||'')].filter(x=>x.trim()));const list=kwPin(kwMerge(kw,o),d);
+  if(!kwTerms(q).length&&!d.sel)return '';
   const head='<p style="font-weight:500;margin:0 0 4px">Existing initiatives</p>';
   if(!list.length)return head+'<div class="rec" style="border-color:var(--ok)"><b>No similar initiative found.</b> Nothing existing matches these keywords, so you can submit this as a new initiative. The search matches keywords, not meaning, so try other words if you expect something to exist.</div>';
   let h=head;
@@ -1469,19 +1473,23 @@ function kwResultsHtml(d,o,strong){
 function selBoxHtml(){
   const d=S.draft;if(!d.sel)return '';
   const ext=d.selMode==='Extend';
-  return `<div class="rec" style="margin:0 0 14px;border-color:var(--ok)"><b>You are choosing to ${ext?'extend':'reuse'} ${esc(d.sel)} ${esc(d.selName)}.</b> The board sees this next to your submission. <button class="btn sm" type="button" data-a="selclear">Clear selection</button>
-   <div class="form" style="margin-top:8px">${fieldHtml('selScope',ext?'Additional scope (at least 15 characters)':'What you will reuse, and for whom (at least 15 characters)','textarea')}${fieldHtml('selCaps',ext?'Additional capabilities (at least 15 characters)':'Capabilities you will not need to build (optional)','textarea')}${fieldHtml('selValue','Incremental value: what this adds beyond '+esc(d.sel)+' (at least 15 characters)','textarea')}</div></div>`;
+  return `<div class="rec" id="selbox" style="margin-top:10px;border-color:var(--ok)">
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><b>Tell us what you add to ${esc(d.sel)}</b><span class="toggle" role="group" aria-label="How you will use it"><button type="button" data-a="selmode" data-m="Reuse" aria-pressed="${!ext}">Reuse as is</button><button type="button" data-a="selmode" data-m="Extend" aria-pressed="${ext}">Extend it</button></span><button class="btn sm" type="button" data-a="selclear">Cancel</button></div>
+   <p class="muted" style="margin:0 0 8px">${ext?'Describe what you will add on top of it. The board sees this next to your submission.':'Say what you will reuse and what you gain. Nothing about it is assumed to change.'}</p>
+   <div class="form">${fieldHtml('selScope',ext?'Additional scope (at least 15 characters)':'What you will reuse, and for whom (at least 15 characters)','textarea')}${fieldHtml('selCaps',ext?'Additional capabilities (at least 15 characters)':'Capabilities you will not need to build (optional)','textarea')}${fieldHtml('selValue','Incremental value: what this adds beyond '+esc(d.sel)+' (at least 15 characters)','textarea')}</div></div>`;
 }
 const selWhy=d=>(d.selMode==='Extend'?'Additional scope: ':'Reuse: ')+(d.selScope||'').trim()+'. Capabilities: '+((d.selCaps||'').trim()||'none added')+'. Incremental value: '+(d.selValue||'').trim()+'.';
+function selFocus(){const f=$('#d_selScope');if(f){if(f.scrollIntoView)f.scrollIntoView({behavior:'smooth',block:'center'});if(f.focus)f.focus({preventScroll:true})}}
 function selPick(id,mode,score){
   const p=byId(id);if(!p)return;const d=S.draft;
   if(d.sel!==id){d.selScope='';d.selCaps='';d.selValue=''}
   d.sel=id;d.selName=p.name;d.selMode=mode;d.selScore=+score||0;d.none=false;d.reuse='';d.reuseWhy='';
-  const b=$('#selbox');if(b)b.innerHTML=selBoxHtml();const c=$('#check');if(c)c.innerHTML=checkHtml();
-  if(b)b.scrollIntoView({behavior:'smooth',block:'center'});
+  render();selFocus();
+  toast('Selected '+id+' to '+(mode==='Extend'?'extend':'reuse')+'. Describe what you add below it.');
 }
-function selClear(){const d=S.draft;d.sel='';d.selName='';d.selMode='';d.selScore=0;d.selScope='';d.selCaps='';d.selValue='';const b=$('#selbox');if(b)b.innerHTML='';const c=$('#check');if(c)c.innerHTML=checkHtml()}
-function selNone(){const d=S.draft;d.sel='';d.none=true;d.reuse='Build new';const b=$('#selbox');if(b)b.innerHTML='';const c=$('#check');if(c)c.innerHTML=checkHtml()}
+function selMode(mode){const d=S.draft;if(!d.sel)return;d.selMode=mode;render();selFocus()}
+function selClear(){const d=S.draft;d.sel='';d.selName='';d.selMode='';d.selScore=0;d.selScope='';d.selCaps='';d.selValue='';render()}
+function selNone(){const d=S.draft;d.sel='';d.none=true;d.reuse='Build new';render()}
 const toolIntake=t=>t.scan||((byId(t.by)||{}).scan)||null;
 function intakeStats(){
   const A=active(),T=REG.tools;
@@ -1658,7 +1666,7 @@ function catalogView(){
 function checkHtml(){
   const d=S.draft;
   const long=(d.name+' '+d.problem).trim().length>=24;
-  if(!long&&!kwTerms([d.kw,d.name,d.problem].join(' ')).length)return `<p class="empty">Type a few keywords, or describe the problem in a sentence or two. Existing initiatives that match appear here, and Claude suggests a domain and type.</p>`;
+  if(!long&&!d.sel&&!kwTerms([d.kw,d.name,d.problem].join(' ')).length)return `<p class="empty">Type a few keywords, or describe the problem in a sentence or two. Existing initiatives that match appear here, and Claude suggests a domain and type.</p>`;
   if(!long)return kwResultsHtml(d,null,null);
   const c=draftCandidate(d);
   const txt=d.name+' '+d.problem+' '+d.outcome;
@@ -1666,7 +1674,10 @@ function checkHtml(){
   const chosen=dcap(d);
   if(!c.rows.length&&!c.cons.length&&sg.type)c.rows=[{type:sg.type,dom:sg.dom,name:'',inp:'',out:''}];
   const o=overlapCheck(c);const sm=strongMatch(o);
-  return kwResultsHtml(d,o,sm)+'<div style="margin-top:14px"></div>'+overlapHtml(o,sg,chosen)+(sg.dom?`<p style="margin-top:10px"><button class="btn sm" type="button" data-a="catdom" data-v="${esc(sg.dom)}">See everything in ${esc(sg.dom)} in the Catalog</button></p>`:'')+reuseGate(sm,d,S.errs.includes('reuse'));
+  const kr=kwResultsHtml(d,o,sm);
+  const detail=overlapHtml(o,sg,chosen)+(sg.dom?`<p style="margin-top:10px"><button class="btn sm" type="button" data-a="catdom" data-v="${esc(sg.dom)}">See everything in ${esc(sg.dom)} in the Catalog</button></p>`:'');
+  const open=!kr||kr.includes('No similar initiative found');
+  return kr+`<details style="margin-top:14px"${open?' open':''}><summary class="muted" style="cursor:pointer">Domain, catalogue and tool check</summary><div style="margin-top:8px">${detail}</div></details>`+reuseGate(sm,d,S.errs.includes('reuse'));
 }
 function scanHtml(){
   const t=(S.scan.name+' '+S.scan.text).trim();
@@ -2937,7 +2948,7 @@ function liveInit(){
   const r0=render;render=function(){r0();liveSaveSoon()};
   setInterval(()=>livePoll(false),20000);setTimeout(()=>livePoll(false),1500);
 }
-window.__hub={kwTerms,kwSearch,kwSearchAll,kwMark,kwMerge,kwResultsHtml,selBoxHtml,selPick,selClear,selNone,selWhy,checkHtml,FEAT,setFeatures,applySettings,S,P,CAPS,TAX,REG,TYPE_INFO,EVENTS,DOMAINS,applyState,exportState,setToday,syncDomains,overlapCheck,candidateOf,flagsFromOverlap,scanSummary,suggestDomain,domainsOf,domainStats,active,byId,capById,regNeeded,regDone,toolFor,toolState,wfAt,primaryDom,decide,liveCaps,sim,domOfType,openFlags,logIt,stateByStage,csRank,toolName,LIVE,liveSave,livePoll,liveDiff,liveMerge,render,go,submitDraft,emptyDraft,addConductExample,demoSection,bizDays,podInfo,podGoals,svClock,toolPairs,createServer,POD,serverTools,serverDomains,serversOfTool,GOLDEN,manifestDraft,newSf,addMcpReuseExample,LIVE,clashPanel,clashAct,takeSnap,catalogEntries,catalogView,catalogBody,registerTool,regMap,toolsFor,commonByTrack,confirmCommon,commonView,commonFlow,needsOf,saveAct,newAct,extResp,xpOf,mfFromForm,tfDerived,mfMissing,mfDrift,mfSet,mfApprove,mfImport,approvalPath,lintTool,toolHash,descHash,confCount,confOf,confSet,decSet,standardView,mcpServers,CONF,GA_GATE,strongMatch,reuseOk,intakeStats,toolIntake,tfOverlap,frameworkView};
+window.__hub={selMode,intake,kwTerms,kwSearch,kwSearchAll,kwMark,kwMerge,kwResultsHtml,selBoxHtml,selPick,selClear,selNone,selWhy,checkHtml,FEAT,setFeatures,applySettings,S,P,CAPS,TAX,REG,TYPE_INFO,EVENTS,DOMAINS,applyState,exportState,setToday,syncDomains,overlapCheck,candidateOf,flagsFromOverlap,scanSummary,suggestDomain,domainsOf,domainStats,active,byId,capById,regNeeded,regDone,toolFor,toolState,wfAt,primaryDom,decide,liveCaps,sim,domOfType,openFlags,logIt,stateByStage,csRank,toolName,LIVE,liveSave,livePoll,liveDiff,liveMerge,render,go,submitDraft,emptyDraft,addConductExample,demoSection,bizDays,podInfo,podGoals,svClock,toolPairs,createServer,POD,serverTools,serverDomains,serversOfTool,GOLDEN,manifestDraft,newSf,addMcpReuseExample,LIVE,clashPanel,clashAct,takeSnap,catalogEntries,catalogView,catalogBody,registerTool,regMap,toolsFor,commonByTrack,confirmCommon,commonView,commonFlow,needsOf,saveAct,newAct,extResp,xpOf,mfFromForm,tfDerived,mfMissing,mfDrift,mfSet,mfApprove,mfImport,approvalPath,lintTool,toolHash,descHash,confCount,confOf,confSet,decSet,standardView,mcpServers,CONF,GA_GATE,strongMatch,reuseOk,intakeStats,toolIntake,tfOverlap,frameworkView};
 
 /* ---------- KPI tiles and drill-down views ---------- */
 const KPIS=[['total','Total initiatives'],['new','New in 30 days'],['risk','At risk and dependencies'],['dup','Potential duplicates and overlaps'],['reuse','Reuse opportunities'],['shared','Shared across tracks']];
@@ -3212,6 +3223,7 @@ document.addEventListener('click',e=>{
   else if(a==='import')toast('Import reads the SharePoint register list and maps all 13 columns (sample only)');
   else if(a==='csv'){const txt=csvText();try{navigator.clipboard.writeText(txt).then(()=>toast('Register copied as CSV ('+filtered().length+' rows)'),()=>toast('Copy was blocked by the browser'))}catch(_){toast('Copy was blocked by the browser')}}
   else if(a==='selpick')selPick(t.dataset.id,t.dataset.m,t.dataset.s);
+  else if(a==='selmode')selMode(t.dataset.m);
   else if(a==='selclear')selClear();
   else if(a==='selnone')selNone();
   else if(a==='cattab'){S.cat=t.dataset.v;S.sel=null;S.askOpen=false;if(S.cat!=='registry')S.tf=null;render();window.scrollTo(0,0);if(S.cat==='agent'&&LIVE.on)liveLoadFindings()}
