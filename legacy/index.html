@@ -595,7 +595,7 @@ function findMatches(q,cap){
 }
 
 /* ---------- register helpers ---------- */
-function emptyF(){return {q:'',dept:'',track:'',stage:'',status:'',flag:'',cat:'',rev:'',dom:''}}
+function emptyF(){return {q:'',dept:'',track:'',stage:'',status:'',flag:'',cat:'',rev:'',dom:'',origin:''}}
 function emptyDraft(){return {name:'',problem:'',init:'',dept:'',track:'',biz:'',deliv:'',cap:'',prov:[newProv()],cons:[],doms:[],plat:'',tag:'',rev:'',related:'',outcome:'',target:'',reuse:'',reuseWhy:'',kw:'',sel:'',selName:'',selScore:0,selMode:'',selScope:'',selCaps:'',selValue:'',none:false}}
 const PLATFORMS=['Claude API · AWS Lambda','Claude API · Azure Functions','Azure Document Intelligence · Python','Custom ML · SageMaker','Custom ML · Databricks','Vendor SaaS','Shared retrieval index (AI-107)','Other'];
 const CATEGORIES=['Customer experience','Productivity','Developer productivity','Revenue growth','Cost reduction','Risk and fraud','Legal and compliance','People and culture'];
@@ -881,6 +881,7 @@ function filtered(){
     if(f.stage!==''&&p.stage!==+f.stage)return false;
     if(f.status==='risk'){if(p.status!=='At risk'&&p.status!=='Blocked')return false}
     else if(f.status&&p.status!==f.status)return false;
+    if(f.origin&&originOf(p)!==f.origin)return false;
     if(f.flag==='dup'&&!openFlags(p).some(x=>x.t==='dup'||x.t==='sim'))return false;
     if(f.flag==='reuse'&&!openFlags(p).some(x=>x.t==='reuse'))return false;
     if(f.flag==='new'&&dd(TODAY,p.sub)>30)return false;
@@ -2491,17 +2492,20 @@ function registryPage(){
   <div style="margin-top:14px">${tab==='tools'?registryBody():catalogueBody()}</div>`;
 }
 /* ---------- DASHBOARD: every submitted initiative, simply ---------- */
+/** How an initiative started. Anything without a recorded reuse or extend decision counts as new. */
+const originOf=p=>{const d=(p.reuse&&p.reuse.decision)||'';return /^Extend/.test(d)?'extend':/^Reuse/.test(d)?'reuse':'new'};
 const hShort=t=>{t=String(t||'');return t.length>150?t.slice(0,147).replace(/\s+\S*$/,'')+'...':t};
 const hDeps=p=>[...new Set((p.deps||[]).flatMap(d=>String(d).match(/AI-\d+/g)||[]))].filter(id=>id!==p.id&&byId(id));
 const homeList=()=>filtered().filter(p=>p.status!=='Merged'&&p.status!=='draft');
 function homeRows(){
   const L=homeList();
-  if(!L.length)return '<tr><td colspan="6"><div class="empty">No initiatives match these filters. Clear the filters, or submit a new initiative.</div></td></tr>';
+  if(!L.length)return '<tr><td colspan="7"><div class="empty">No initiatives match these filters. Clear the filters, or submit a new initiative.</div></td></tr>';
   return L.map(p=>{
     const ov=openFlags(p).filter(f=>f.t==='dup'||f.t==='sim').length,dep=hDeps(p),other=(p.deps||[]).length-dep.length;
     const link=id=>`<button class="link" type="button" data-a="open" data-id="${esc(id)}">${esc(id)}</button>`;
     const rel=[p.related.length?'Related: '+p.related.map(link).join(', '):'',dep.length?'Depends on: '+dep.map(link).join(', '):'',other>0?other+' other dependenc'+(other===1?'y':'ies'):''].filter(Boolean);
-    return `<tr class="r" tabindex="0" data-a="open" data-id="${esc(p.id)}"><td><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></td><td class="wide">${esc(hShort(p.problem))}</td><td>${esc(p.init)}<div class="id">Business owner: ${esc(p.biz)}</div></td><td>${esc(p.plat||'To be confirmed')}</td><td>${pill(p.status)}<div class="id" style="margin-top:4px">${esc(STAGES[p.stage]||'')}</div>${ov?`<div style="margin-top:4px"><span class="flag sim">${ov} possible overlap${ov===1?'':'s'}</span></div>`:''}</td><td>${rel.length?rel.map(x=>`<div style="font-size:12.5px">${x}</div>`).join(''):'<span class="muted">None</span>'}</td></tr>`;
+    const og=originOf(p),ref=og!=='new'&&p.reuse&&p.reuse.ref?`<div class="id" style="margin-top:4px">of ${link(p.reuse.ref)}</div>`:'';
+    return `<tr class="r" tabindex="0" data-a="open" data-id="${esc(p.id)}"><td><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></td><td><span class="pill ${og==='reuse'?'ok':og==='extend'?'ai':'mute'}">${og==='reuse'?'Reuse':og==='extend'?'Extend':'New'}</span>${ref}</td><td class="wide">${esc(hShort(p.problem))}</td><td>${esc(p.init)}<div class="id">Business owner: ${esc(p.biz)}</div></td><td>${esc(p.plat||'To be confirmed')}</td><td>${pill(p.status)}<div class="id" style="margin-top:4px">${esc(STAGES[p.stage]||'')}</div>${ov?`<div style="margin-top:4px"><span class="flag sim">${ov} possible overlap${ov===1?'':'s'}</span></div>`:''}</td><td>${rel.length?rel.map(x=>`<div style="font-size:12.5px">${x}</div>`).join(''):'<span class="muted">None</span>'}</td></tr>`;
   }).join('');
 }
 function homeView(){
@@ -2515,12 +2519,13 @@ function homeView(){
    <div class="filters">
     <input type="search" id="hq" placeholder="Search by name, description, owner or platform" value="${esc(f.q)}" aria-label="Search initiatives">
     <select data-f="status" aria-label="Status"><option value="">Any status</option>${['On track','At risk','Blocked','Awaiting review'].map(x=>`<option ${f.status===x?'selected':''}>${x}</option>`).join('')}<option value="risk" ${f.status==='risk'?'selected':''}>At risk or blocked</option></select>
+    <select data-f="origin" aria-label="Initiative type"><option value="">Any type</option>${[['new','New'],['reuse','Reuse'],['extend','Extend']].map(([k,l])=>`<option value="${k}" ${f.origin===k?'selected':''}>${l}</option>`).join('')}</select>
     <select data-f="flag" aria-label="Overlaps"><option value="">All initiatives</option><option value="dup" ${f.flag==='dup'?'selected':''}>With possible overlaps</option><option value="reuse" ${f.flag==='reuse'?'selected':''}>With reuse opportunities</option></select>
     <button class="btn" type="button" data-a="clear">Clear</button>
     <button class="btn primary" type="button" data-a="go" data-v="intake">Submit an initiative</button>
    </div>
    <div class="muted" id="hcount" style="margin-bottom:8px">${homeList().length} of ${A.length} initiatives</div>
-   <div class="tablewrap"><table class="pt"><thead><tr><th>Initiative</th><th>Short description</th><th>Owner</th><th>Platform / stack</th><th>Status</th><th>Related and dependent initiatives</th></tr></thead><tbody id="htbody">${homeRows()}</tbody></table></div>
+   <div class="tablewrap"><table class="pt"><thead><tr><th>Initiative</th><th>Initiative type</th><th>Short description</th><th>Owner</th><th>Platform / stack</th><th>Status</th><th>Related and dependent initiatives</th></tr></thead><tbody id="htbody">${homeRows()}</tbody></table></div>
   </div>`;
 }
 function portfolio(){

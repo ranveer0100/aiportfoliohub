@@ -103,3 +103,36 @@ test('journey text from initiatives is escaped', () => {
   run(e, "P.push({...P[0],id:'AI-9300',n:9300,name:'Bad <img src=x onerror=1>',init:'<script>1</script>',status:'On track'});S.follow='AI-9300';S.view='catalog';S.cat='workflow'");
   const h = run(e, 'String(catalogPage())'); assert.ok(!h.includes('<img') && !h.includes('<script>'));
 });
+
+const addTypes = (e: any) => run(e, "P.push({...P[0],id:'AI-9400',n:9400,name:'Ext one',status:'On track',reuse:{decision:'Extend the existing work',ref:'AI-101',kind:'initiative'}});P.push({...P[0],id:'AI-9401',n:9401,name:'Reuse one',status:'On track',reuse:{decision:'Reuse as is',ref:'AI-101',kind:'initiative'}});P.push({...P[0],id:'AI-9402',n:9402,name:'Build new one',status:'On track',reuse:{decision:'Build new',ref:'AI-101',kind:'initiative'}})");
+const rowOf = (html: string, id: string) => { const at = html.indexOf('<tr class="r" tabindex="0" data-a="open" data-id="' + id + '"'); return html.slice(at, html.indexOf('</tr>', at)); };
+
+test('the table has an Initiative type column showing New, Reuse or Extend', () => {
+  const e = loaded(); addTypes(e);
+  const head = run(e, 'String(homeView())'); assert.match(head, /<th>Initiative<\/th><th>Initiative type<\/th><th>Short description<\/th>/);
+  assert.ok(!head.includes('How initiatives start'), 'no bar');
+  const rows = run(e, 'String(homeRows())');
+  assert.match(rowOf(rows, 'AI-9400'), /<span class="pill ai">Extend<\/span>/); assert.match(rowOf(rows, 'AI-9400'), /of <button class="link"[^>]*>AI-101<\/button>/);
+  assert.match(rowOf(rows, 'AI-9401'), /<span class="pill ok">Reuse<\/span>/);
+  assert.match(rowOf(rows, 'AI-9402'), /<span class="pill mute">New<\/span>/, 'build new counts as new'); assert.ok(!rowOf(rows, 'AI-9402').includes('of <button'));
+  assert.match(rowOf(rows, 'AI-101'), /<span class="pill mute">New<\/span>/, 'initiatives with no recorded decision count as new');
+});
+test('the Initiative type filter shows only that type, and Clear resets it', () => {
+  const e = loaded(); addTypes(e);
+  const sel = run(e, 'String(homeView())'); assert.match(sel, /data-f="origin"[^>]*>\s*<option value="">Any type<\/option><option value="new" >New<\/option><option value="reuse" >Reuse<\/option><option value="extend" >Extend<\/option>/);
+  for (const [k, id, other] of [['extend', 'AI-9400', 'AI-9401'], ['reuse', 'AI-9401', 'AI-9400']]) {
+    run(e, "S.f=emptyF();S.f.origin='" + k + "'");
+    const ids = JSON.parse(run(e, 'JSON.stringify(homeList().map(p=>p.id))')); assert.ok(ids.includes(id) && !ids.includes(other), k);
+    assert.ok(run(e, 'homeList().every(p=>originOf(p)==="' + k + '")'));
+  }
+  run(e, "S.f=emptyF();S.f.origin='new'"); const n = JSON.parse(run(e, 'JSON.stringify(homeList().map(p=>p.id))')); assert.ok(n.includes('AI-9402') && n.includes('AI-101') && !n.includes('AI-9400'));
+  assert.match(run(e, "S.f.origin='extend';String(homeView())"), /<option value="extend" selected>Extend<\/option>/);
+  run(e, "S.f=emptyF()"); assert.equal(run(e, 'S.f.origin'), '');
+});
+test('the type filter combines with status and search, and reference text is escaped', () => {
+  const e = loaded(); addTypes(e);
+  run(e, "P.push({...P[0],id:'AI-9403',n:9403,name:'x',status:'At risk',reuse:{decision:'Extend the existing work',ref:'<img src=x>',kind:'initiative'}})");
+  run(e, "S.f=emptyF();S.f.origin='extend';S.f.status='risk'"); assert.deepEqual(JSON.parse(run(e, 'JSON.stringify(homeList().map(p=>p.id))')), ['AI-9403']);
+  assert.ok(!run(e, 'String(homeRows())').includes('<img src=x>'));
+  run(e, "S.f=emptyF();S.f.origin='extend';S.f.q='zzzz'"); assert.match(run(e, 'String(homeRows())'), /colspan="7"/);
+});
