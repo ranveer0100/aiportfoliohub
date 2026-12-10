@@ -62,3 +62,10 @@ export async function createJiraIssue(c: IntegrationCfg, d: Decision, f: typeof 
   if (!j || !/^[A-Z][A-Z0-9_]*-\d+$/.test(String(j.key || ''))) throw new Error('Jira gave no issue key');
   return { key: j.key, url: base + '/browse/' + j.key };
 }
+
+/** The Teams message when an initiative is submitted: it names the track and who has to approve. */
+export function submittedText(it: { id: string; name?: string; init?: string; dept?: string; track?: string }, owner: string, publicUrl: string, resubmitted: boolean): string {
+  const where = [it.dept, it.track].filter(Boolean).map((x) => clean(x, 60)).join(' · ');
+  const link = publicUrl ? ' ' + publicUrl.replace(/\/$/, '') + '/' : '';
+  return 'AI Portfolio Hub: ' + clean(it.id, 40) + ' ' + clean(it.name, 160) + (resubmitted ? ' was resubmitted' : ' was submitted') + (it.init ? ' by ' + clean(it.init, 80) : '') + (where ? ' (' + where + ')' : '') + '. ' + (owner ? 'Waiting for ' + clean(owner, 80) + ', the track owner.' : 'No track owner is set, so the board decides.') + link;
+}

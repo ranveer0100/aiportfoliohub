@@ -42,7 +42,31 @@ const STATUS_OWNER_SET = new Set(['On track', 'At risk', 'Blocked']);
 const IGNORE = new Set(['_rev', '_by', '_cb']);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-export interface Who { name: string; email?: string; nameUnique?: boolean }
+export interface Who { name: string; email?: string; nameUnique?: boolean; ownsTracks?: string[] }
+
+/** Owner and deputy for each product track, set by the admin. Emails stay on the server. */
+export interface TrackOwner { name?: string; email?: string; deputyName?: string; deputyEmail?: string }
+export type TrackOwners = Record<string, TrackOwner>;
+/** The tracks a signed-in person owns, or is the deputy for, matched by email. */
+export function tracksOwned(owners: TrackOwners | undefined, email: string | undefined): string[] {
+  const e = norm(email); if (!e || !owners) return [];
+  return Object.entries(owners).filter(([, o]) => o && (norm(o.email) === e || norm(o.deputyEmail) === e)).map(([t]) => t);
+}
+/**
+ * Why the board, not the track owner, has to decide this initiative. Null when the track owner can.
+ * The board takes duplicates, and anything that builds on or overlaps work in another track.
+ */
+export function needsBoard(state: HubState, item: any): string | null {
+  const flags: any[] = Array.isArray(item.flags) ? item.flags.filter((f) => f && f.d === 'open') : [];
+  const dup = flags.find((f) => f.t === 'dup');
+  if (dup) return 'It is flagged as a possible duplicate of ' + dup.ref + '. The board decides.';
+  const P: any[] = (state as any).P || [];
+  const other = new Set<string>();
+  const parent = item.reuse && item.reuse.ref ? P.find((q) => q.id === item.reuse.ref) : null;
+  if (parent && parent.track && parent.track !== item.track) other.add(parent.track);
+  flags.filter((f) => f.t === 'sim' || f.t === 'reuse').forEach((f) => { const q = P.find((y) => y.id === f.ref); if (q && q.track && q.track !== item.track) other.add(q.track); });
+  return other.size ? 'It touches ' + [...other].join(', ') + ', not only ' + item.track + '. The board decides.' : null;
+}
 
 /** The creator, or a named owner on the item matching the person's name or email. */
 export function owns(item: any, me: Who): boolean {
@@ -71,6 +95,11 @@ export function denied(role: HubRole, who: Who, state: HubState, body: Patch): s
       if (REVIEWER_ONLY.has(c)) return 'Only a Reviewer can change ' + name + '.';
       const open = OPEN_FIELDS[c] || [];
       if (ch.every((f) => open.includes(f))) continue;
+      // The owner of the product track decides on initiatives in that track, unless it is a duplicate or touches another track. Never on their own submission.
+      if (c === 'P' && cur.track && (who.ownsTracks || []).includes(cur.track) && x.track === cur.track && !owns(cur, who) && x.status !== 'Merged') {
+        const b = needsBoard(state, cur); if (b) return b;
+        continue;
+      }
       if (!owns(cur, who)) return 'You can edit only items you own. ' + name + ' belongs to someone else; ask its owner or a Reviewer.';
       // The owner of an initiative the board returned may resubmit it: back to Awaiting review at Intake, with the board's own fields untouched.
       if (c === 'P' && cur.status === 'Returned' && x.status === 'Awaiting review' && x.stage === 0 && same(cur.gate, x.gate) && same(cur.jira, x.jira) && same(cur.agent, x.agent)) continue;
@@ -112,4 +141,26 @@ export function stampOwner(prev: HubState, next: HubState, body: Patch, creator:
       else if (before.get(x.id) !== undefined) it._cb = before.get(x.id); else delete it._cb;
     });
   });
+}
+
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+const txt = (v: unknown, n: number) => String(v ?? '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+/** Checks the admin's track-owner list. An owner needs a name and an email; the deputy is optional but also needs both. */
+export function cleanTrackOwners(b: unknown): { owners: TrackOwners } | { error: string } {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return { error: 'trackOwners must be an object' };
+  const entries = Object.entries(b as Record<string, any>);
+  if (entries.length > 30) return { error: 'too many tracks' };
+  const owners: TrackOwners = {};
+  if (/[<>\u0000-\u001f]/.test(JSON.stringify(b).replace(/\\u00[01][0-9a-f]/gi, '<'))) return { error: 'Names and emails cannot contain < or > or control characters.' };
+  for (const [track, o] of entries) {
+    const t = txt(track, 60);
+    if (!t || !/^[A-Za-z0-9][A-Za-z0-9 &._-]*$/.test(t)) return { error: 'bad track name: ' + t };
+    if (!o || typeof o !== 'object') continue;
+    const name = txt(o.name, 80), email = txt(o.email, 120).toLowerCase(), dn = txt(o.deputyName, 80), de = txt(o.deputyEmail, 120).toLowerCase();
+    if (!name && !email && !dn && !de) continue;
+    if (!name || !EMAIL.test(email)) return { error: t + ': the owner needs a name and a valid email' };
+    if ((dn || de) && (!dn || !EMAIL.test(de))) return { error: t + ': the deputy needs a name and a valid email, or leave both empty' };
+    owners[t] = dn ? { name, email, deputyName: dn, deputyEmail: de } : { name, email };
+  }
+  return { owners };
 }

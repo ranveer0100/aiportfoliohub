@@ -113,6 +113,65 @@ function start(env) {
   ok(r0.status === 200 && (await full('AI-901'))._cb === 'cara@x.com', 'a forged creator field is ignored');
   r0 = await sv(C, { tools: [{ id: 'T-SSO1', name: 'sso_test_tool', capId: 'C1', owner: 'Cara Cole', domains: [], extendedBy: [] }] }); ok(r0.status === 200, 'a Contributor can register a tool');
   r0 = await sv(C, {}, { tools: ['T-SSO1'] }); ok(r0.status === 403 && /delete/i.test(r0.json.message), 'a Contributor cannot delete');
+
+  /* ---- track owners approve in their own track; the board takes duplicates and cross-track work; anyone signed in can add support ---- */
+  {
+    const O = as((await signIn(U('Ola Owner', 'ola@x.com', ['hub-users']))).cookie);
+    ok((await O('GET', '/api/me')).json.ownsTracks.length === 0, 'before owners are set nobody owns a track');
+    ok((await C('POST', '/api/admin/settings', { trackOwners: {} })).status === 403, 'only an admin sets track owners');
+    ok((await A('POST', '/api/admin/settings', { trackOwners: { Fabric: { name: 'Ola Owner' } } })).status === 400, 'an owner without an email is refused');
+    ok((await A('POST', '/api/admin/settings', { trackOwners: { Fabric: { name: '<b>', email: 'ola@x.com' } } })).status === 400, 'markup in a name is refused');
+    const so = await A('POST', '/api/admin/settings', { trackOwners: { Fabric: { name: 'Ola Owner', email: 'ola@x.com' }, 'Professional Archive': { name: 'Pat Arch', email: 'pat@x.com', deputyName: 'Dee Dep', deputyEmail: 'dee@x.com' } } });
+    ok(so.status === 200 && so.json.settings.trackOwners.Fabric.name === 'Ola Owner', 'the admin sets the track owners');
+    const mt = JSON.stringify((await (await fetch(h.base + '/api/meta')).json()));
+    ok(/Ola Owner/.test(mt) && !/ola@x\.com|pat@x\.com|dee@x\.com/.test(mt), 'everyone sees the owner names, and no emails');
+    ok(/ola@x\.com/.test(JSON.stringify((await A('GET', '/api/admin/users')).json.trackOwners)), 'the admin sees the emails');
+    ok((await O('GET', '/api/me')).json.ownsTracks.join() === 'Fabric', 'the owner is recognised by their Okta email');
+    const DEE = as((await signIn(U('Dee Dep', 'dee@x.com', ['hub-users']))).cookie);
+    ok((await DEE('GET', '/api/me')).json.ownsTracks.join() === 'Professional Archive', 'a deputy owns the track too');
+    ok(/Updated the track owners/.test(JSON.stringify((await A('GET', '/api/admin/users')).json.audit)), 'setting owners is in the activity log');
+
+    /* the owner decides in their own track */
+    let cu = await P('AI-901');
+    r0 = await sv(D, { P: [{ ...cu, stage: 1, status: 'On track', gate: { board: 'approved' } }] }); ok(r0.status === 403, 'a Contributor who is not the track owner cannot approve');
+    r0 = await sv(O, { P: [{ ...cu, stage: 1, status: 'On track', gate: { board: 'approved' } }] }); ok(r0.status === 200, 'the Fabric owner approves a Fabric initiative');
+    r0 = await sv(O, { P: [{ ...(await P('AI-901')), track: 'Capture' }] }); ok(r0.status === 403, 'the owner cannot move an initiative to another track');
+    r0 = await sv(C, { P: [{ ...init('AI-912'), track: 'Capture' }, { ...init('AI-914'), track: 'Fabric', flags: [{ t: 'dup', ref: 'AI-901', d: 'open', score: 90, why: 'same work' }] }, { ...init('AI-915'), track: 'Fabric', flags: [{ t: 'sim', ref: 'AI-912', d: 'open', score: 60, why: 'close' }] }] }); ok(r0.status === 200, 'Cara adds a Capture item, a duplicate-flagged Fabric item and a cross-track Fabric item');
+    const dec = (who, b) => who('POST', '/api/integrations/decision', b);
+    let d0 = await dec(O, { id: 'AI-912', decision: 'approve' }); ok(d0.status === 403 && /Capture/.test(d0.json.message), 'the Fabric owner cannot decide on a Capture initiative');
+    d0 = await dec(O, { id: 'AI-914', decision: 'approve' }); ok(d0.status === 403 && /duplicate/.test(d0.json.message), 'a duplicate goes to the board, not the track owner');
+    d0 = await dec(O, { id: 'AI-915', decision: 'approve' }); ok(d0.status === 403 && /Capture/.test(d0.json.message), 'an initiative that touches another track goes to the board');
+    r0 = await sv(O, { P: [{ ...(await P('AI-914')), stage: 1, status: 'On track' }] }); ok(r0.status === 403 && /duplicate/.test(r0.json.message), 'the same limit holds on the save route, not just the buttons');
+    d0 = await dec(O, { id: 'AI-901', decision: 'merge' }); ok(d0.status === 403 && /board decisions/.test(d0.json.message), 'a track owner cannot merge');
+    d0 = await dec(D, { id: 'AI-901', decision: 'approve' }); ok(d0.status === 403, 'a Contributor who is not the owner cannot record a decision');
+    d0 = await dec(O, { id: 'AI-901', decision: 'approve' }); ok(d0.status === 200, 'the owner records an approval in their track');
+    d0 = await dec(R, { id: 'AI-914', decision: 'approve' }); ok(d0.status === 200, 'a Reviewer can still decide on a duplicate');
+    r0 = await sv(O, { P: [{ ...init('AI-913'), init: 'Ola Owner', track: 'Fabric' }] }); ok(r0.status === 200, 'the owner submits their own initiative');
+    d0 = await dec(O, { id: 'AI-913', decision: 'approve' }); ok(d0.status === 403 && /another approver/.test(d0.json.message), 'an owner cannot approve their own submission');
+    ok((await dec(DEE, { id: 'AI-913', decision: 'approve' })).status === 403, 'and the Professional Archive owner cannot approve a Fabric one');
+
+    /* Teams is told who is waiting */
+    await new Promise((r) => setTimeout(r, 300));
+    const ob = (await A('GET', '/api/admin/users')).json.outbox;
+    ok(ob.some((o) => o.kind === 'submitted' && o.ref === 'AI-913' && /Waiting for Ola Owner, the track owner/.test(o.text)), 'a submission tells Teams (dummy) which owner is waiting');
+    ok(ob.some((o) => o.kind === 'submitted' && o.ref === 'AI-912' && /No track owner is set/.test(o.text)), 'with no owner set, Teams is told the board decides');
+
+    /* stakeholder support */
+    const sup = (who, b) => who('POST', '/api/support', b);
+    ok((await fetch(h.base + '/api/support', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'AI-901', kind: 'support' }) })).status === 403, 'a visitor cannot add support');
+    let sj = await sup(D, { id: 'AI-901', kind: 'support', comment: 'Our team needs this' }); ok(sj.status === 200, 'a signed-in person adds support');
+    let s1 = (await P('AI-901')).support; ok(s1.length === 1 && s1[0].by === 'Dan Dee' && s1[0].kind === 'support' && s1[0].comment === 'Our team needs this', 'the support shows who, what and when');
+    ok(!JSON.stringify((await A('GET', '/api/state')).json).includes('dan@x.com'), 'support never exposes an email');
+    ok((await sup(C, { id: 'AI-901', kind: 'support' })).status === 403, 'the submitter cannot support their own initiative');
+    ok((await sup(D, { id: 'AI-901', kind: 'concern', comment: 'short' })).status === 400, 'a concern needs a real sentence');
+    ok((await sup(D, { id: 'AI-901', kind: 'support', comment: '<b>x</b>' })).status === 400, 'markup in a comment is refused');
+    ok((await sup(D, { id: 'AI-901', kind: 'support', comment: 'x'.repeat(281) })).status === 400, 'a comment over 280 characters is refused');
+    ok((await sup(D, { id: 'AI-901', kind: 'maybe' })).status === 400 && (await sup(D, { id: 'NOPE-1', kind: 'support' })).status === 404, 'a bad kind or a missing initiative is refused');
+    sj = await sup(D, { id: 'AI-901', kind: 'concern', comment: 'This overlaps with the archive work' }); s1 = (await P('AI-901')).support;
+    ok(sj.status === 200 && s1.length === 1 && s1[0].kind === 'concern', 'a second response from the same person replaces the first');
+    await sup(R, { id: 'AI-901', kind: 'support' }); ok((await P('AI-901')).support.length === 2, 'different people add up');
+    ok((await sup(O, { id: 'AI-901', kind: 'support' })).status === 200, 'the track owner can add support too');
+  }
   r0 = await sv(PR, { P: [{ ...(await P('AI-101')), problem: 'Priya updates her own' }] }); ok(r0.status === 200, 'an existing item counts as theirs when the named owner matches their Okta name');
   r0 = await sv(D, { P: [{ ...(await P('AI-101')), problem: 'not mine' }] }); ok(r0.status === 403, 'but not for someone else');
   cur = await P('AI-901');

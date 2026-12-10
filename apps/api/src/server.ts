@@ -6,10 +6,10 @@ import crypto from 'node:crypto';
 import { Engine } from './engine.ts';
 import { similar } from './similar.ts';
 import { searchAll, describeInitiative } from './search.ts';
-import { cleanDecision, decisionText, createJiraIssue, record as recordOutbox, integrationStatus, teamsConnected, jiraConnected } from './integrations.ts';
+import { cleanDecision, decisionText, submittedText, createJiraIssue, record as recordOutbox, integrationStatus, teamsConnected, jiraConnected } from './integrations.ts';
 import * as sso from './sso.ts';
 import { unsafe } from './sanitize.ts';
-import { roleFromGroups, permsFor, denied, stampOwner, ROLE_LABEL } from './roles.ts';
+import { roleFromGroups, permsFor, denied, stampOwner, ROLE_LABEL, tracksOwned, needsBoard, owns, cleanTrackOwners } from './roles.ts';
 import { cleanRequest, makeLimiter, pending, permList, webhookBody, MAX_PENDING } from './requests.ts';
 import { applyPatch, stampDiff, validatePatch, patchNeeds, resolvePatch } from './core.ts';
 import { appendAudit, auditCsv, verifyAudit } from './audit.ts';
@@ -74,7 +74,7 @@ function whoIs(req) {
   if (ss) {
     const nm = String(ss.name || '').trim().toLowerCase();
     const nameUnique = !(Object.entries(data.ssoPeople || {}) as [string, { name: string }][]).some(([e, v]) => e !== ss.email && String(v.name).trim().toLowerCase() === nm);
-    return { role: ss.role === 'admin' ? 'admin' : 'user', hubRole: ss.role, sso: true, name: ss.name || ss.email, email: ss.email, nameUnique, perms: permsFor(ss.role) };
+    return { role: ss.role === 'admin' ? 'admin' : 'user', hubRole: ss.role, sso: true, name: ss.name || ss.email, email: ss.email, nameUnique, ownsTracks: tracksOwned(trackOwners(), ss.email), perms: permsFor(ss.role) };
   }
   if (key && cfg.PERSONAL_KEYS) {
     const hk = hashKey(key), u = data.users.find((x) => !x.disabled && safeEq(x.keyHash, hk));
@@ -102,8 +102,11 @@ function persist(): Promise<void> {
   chain = chain.then(() => store.save(data)).then(() => { lastSaveOk = true; }).catch((e) => { lastSaveOk = false; saveFailures++; lastSaveError = String(e && e.message || e).slice(0, 200); log({ msg: 'save failed', err: lastSaveError }); });
   return chain;
 }
+const trackOwners = () => (data.settings && data.settings.trackOwners) || {};
+/** Names only, for everyone who can read the Hub. Emails stay on the server. */
+const publicOwners = () => Object.fromEntries(Object.entries(trackOwners()).filter(([, o]: any) => o && (o.name || o.deputyName)).map(([t, o]: any) => [t, { name: o.name || '', deputy: o.deputyName || '' }]));
 const showTools = () => (data.settings && typeof data.settings.showTools === 'boolean' ? data.settings.showTools : cfg.SHOW_TOOLS);
-const meta = () => Object.assign(agent.meta(data, cfg), { settings: { showTools: showTools() } });
+const meta = () => Object.assign(agent.meta(data, cfg), { settings: { showTools: showTools(), trackOwners: publicOwners() } });
 /* Creator emails are used on the server to decide who owns an item; they are not sent to browsers. */
 const noCb = (k: string, v: unknown) => (k === '_cb' ? undefined : v);
 const viewState = () => JSON.parse(JSON.stringify(data.state, noCb));
@@ -182,7 +185,7 @@ function readBody(req: http.IncomingMessage, max: number): Promise<string> {
 const html = () => fs.readFileSync(LEGACY, 'utf8');
 const SSO_PAGE = (title: string, msg: string) => '<!doctype html><meta charset="utf-8"><title>' + title + '</title><body style="font:15px system-ui;max-width:520px;margin:12vh auto;padding:0 20px"><h2>' + title + '</h2><p>' + msg.replace(/[<>&]/g, '') + '</p><p><a href="/">Back to the Hub</a>' + (ssoOn ? ' · <a href="/auth/login">Sign in with Okta</a>' : '') + '</p></body>';
 function page(me) {
-  const inj = '<script>window.__ME__=' + JSON.stringify({ role: me.role, name: me.name, perms: me.perms, open: !cfg.API_TOKEN, hubRole: me.hubRole ? ROLE_LABEL[me.hubRole] : '', ssoLogin: ssoOn }) + ';window.__LIVE__=true;window.__TODAY__=' + JSON.stringify(today()) + ';window.__STATE__=' + JSON.stringify(bundle()).replace(/</g, '\\u003c') + ';</script>\n';
+  const inj = '<script>window.__ME__=' + JSON.stringify({ role: me.role, name: me.name, perms: me.perms, open: !cfg.API_TOKEN, hubRole: me.hubRole ? ROLE_LABEL[me.hubRole] : '', ssoLogin: ssoOn, ownsTracks: me.ownsTracks || [] }) + ';window.__LIVE__=true;window.__TODAY__=' + JSON.stringify(today()) + ';window.__STATE__=' + JSON.stringify(bundle()).replace(/</g, '\\u003c') + ';</script>\n';
   const h = html(); const i = h.indexOf('<script>');
   return h.slice(0, i) + inj + h.slice(i);
 }
@@ -267,10 +270,10 @@ const server = http.createServer(async (req, res) => {
     const web = hasWeb();
     if (web && !p.startsWith('/api/') && req.method === 'GET') return sendWeb(res, p);
     if (p === '/' || p === '/index.html') return send(res, 200, page(me), 'text/html; charset=utf-8');
-    if (p === '/api/me') return send(res, 200, { role: me.role, name: me.name, perms: me.perms, hubRole: me.hubRole ? ROLE_LABEL[me.hubRole] : '', ssoLogin: ssoOn });
+    if (p === '/api/me') return send(res, 200, { role: me.role, name: me.name, perms: me.perms, hubRole: me.hubRole ? ROLE_LABEL[me.hubRole] : '', ssoLogin: ssoOn, ownsTracks: me.ownsTracks || [] });
     if (p.startsWith('/api/admin/')) {
       if (me.role !== 'admin') return send(res, me.role === 'viewer' ? 401 : 403, { error: 'admin only' });
-      if (p === '/api/admin/users' && req.method === 'GET') return send(res, 200, { users: data.users.map(pubUser), audit: data.audit.slice(-100).reverse(), review: reviewStatus(data, today()), auditCheck: verifyAudit(data), requests: (data.accessRequests || []).slice().reverse().slice(0, 100), integrations: integrationStatus(cfg), outbox: (data.notifications || []).slice().reverse().slice(0, 20), sso: { enabled: ssoOn, personalKeys: cfg.PERSONAL_KEYS, redirectUri: ssoOn ? sso.redirectUri(cfg) : '', groups: { admin: cfg.OKTA_GROUP_ADMIN, reviewer: cfg.OKTA_GROUP_REVIEWER, contributor: cfg.OKTA_GROUP_CONTRIBUTOR || '(everyone who signs in)' } } });
+      if (p === '/api/admin/users' && req.method === 'GET') return send(res, 200, { users: data.users.map(pubUser), audit: data.audit.slice(-100).reverse(), review: reviewStatus(data, today()), auditCheck: verifyAudit(data), requests: (data.accessRequests || []).slice().reverse().slice(0, 100), integrations: integrationStatus(cfg), trackOwners: trackOwners(), outbox: (data.notifications || []).slice().reverse().slice(0, 20), sso: { enabled: ssoOn, personalKeys: cfg.PERSONAL_KEYS, redirectUri: ssoOn ? sso.redirectUri(cfg) : '', groups: { admin: cfg.OKTA_GROUP_ADMIN, reviewer: cfg.OKTA_GROUP_REVIEWER, contributor: cfg.OKTA_GROUP_CONTRIBUTOR || '(everyone who signs in)' } } });
       if (p === '/api/admin/audit.csv' && req.method === 'GET') return send(res, 200, auditCsv(data), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="hub-activity-' + today() + '.csv"' });
       if (req.method === 'POST') {
         let b: any; try { b = JSON.parse(await readBody(req, 10000)); } catch (e) { return send(res, 400, { error: 'bad body' }); }
@@ -285,10 +288,16 @@ const server = http.createServer(async (req, res) => {
           return send(res, 200, { user: pubUser(u), key });
         }
         if (p === '/api/admin/settings') {
+          if (b.trackOwners !== undefined) {
+            const to = cleanTrackOwners(b.trackOwners); if ('error' in to) return send(res, 400, { error: to.error });
+            data.settings = Object.assign({}, data.settings, { trackOwners: to.owners });
+            audit(actor(me), 'Updated the track owners (' + Object.keys(to.owners).length + ' track' + (Object.keys(to.owners).length === 1 ? '' : 's') + ')'); await persist();
+            return send(res, 200, { settings: { showTools: showTools(), trackOwners: publicOwners() } });
+          }
           if (typeof b.showTools !== 'boolean') return send(res, 400, { error: 'showTools must be true or false' });
           data.settings = Object.assign({}, data.settings, { showTools: b.showTools });
           audit(actor(me), (b.showTools ? 'Turned on' : 'Turned off') + ' the MCP tools view in the capability registry'); await persist();
-          return send(res, 200, { settings: { showTools: showTools() } });
+          return send(res, 200, { settings: { showTools: showTools(), trackOwners: publicOwners() } });
         }
         if (p === '/api/admin/sessions/revoke') {
           if (b.all) { data.sessionEpoch = (data.sessionEpoch || 0) + 1; audit(actor(me), 'Signed everyone out (all sessions ended)'); await persist(); return send(res, 200, { ok: true, all: true }); }
@@ -346,10 +355,19 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { id: r.id, message: 'Request ' + r.id + ' sent. The admin will contact you with a key if it is approved.' });
       }
       if (p === '/api/integrations/decision') {
-        if (me.role === 'viewer' || !me.perms.edit || me.hubRole === 'contributor') return send(res, me.role === 'viewer' ? 403 : 403, { error: 'permission', message: 'Only a Reviewer or an admin can record board decisions.' });
+        if (me.role === 'viewer' || !me.perms.edit) return send(res, 403, { error: 'permission', message: 'Only a Reviewer, a track owner or an admin can record board decisions.' });
         if (patchLimited('int:' + (me.email || me.name || clientIp(req, cfg.TRUST_PROXY)))) return send(res, 429, { error: 'Too many requests. Wait a moment.' });
         let b: any; try { b = JSON.parse(await readBody(req, 4000)); } catch (e: any) { return send(res, e.code === 413 ? 413 : 400, { error: 'bad body' }); }
         const d = cleanDecision(b, me.name || ''); if ('error' in d) return send(res, 400, { error: d.error });
+        if (me.hubRole === 'contributor') {   // a track owner may approve, reuse, extend or send back an initiative in their own track; the board takes the rest
+          const it: any = ((data.state as any).P || []).find((x: any) => x.id === d.id);
+          const deny = (m: string) => send(res, 403, { error: 'permission', message: m });
+          if (!it) return deny('Only a Reviewer, a track owner or an admin can record board decisions.');
+          if (!(me.ownsTracks || []).includes(it.track)) return deny('Only the ' + it.track + ' track owner, a Reviewer or an admin can decide on ' + d.id + '.');
+          if (!['approve', 'reuse', 'extend', 'changes'].includes(d.decision)) return deny('Merging and keeping duplicates apart are board decisions.');
+          if (owns(it, me)) return deny('You submitted ' + d.id + ', so another approver has to decide on it.');
+          const nb = needsBoard(data.state, it); if (nb) return deny(nb);
+        }
         const out: any = {};
         if (d.decision !== 'jira') {
           const text = decisionText(d, cfg.PUBLIC_URL), ok = await sendWebhook(text);
@@ -367,6 +385,29 @@ const server = http.createServer(async (req, res) => {
         }
         audit(actor(me), 'Board decision ' + d.decision + ' on ' + d.id, [d.id]); await persist();
         return send(res, 200, out);
+      }
+      if (p === '/api/support' && req.method === 'POST') {
+        if (me.role === 'viewer') return send(res, 403, { error: 'permission', message: 'Sign in to add your support.' });
+        if (patchLimited('sup:' + (me.email || me.name || clientIp(req, cfg.TRUST_PROXY)))) return send(res, 429, { error: 'Too many requests. Wait a moment.' });
+        let b: any; try { b = JSON.parse(await readBody(req, 2000)); } catch (e: any) { return send(res, e.code === 413 ? 413 : 400, { error: 'bad body' }); }
+        const kind = b && b.kind === 'concern' ? 'concern' : b && b.kind === 'support' ? 'support' : '';
+        if (!kind) return send(res, 400, { error: 'bad kind', message: 'Choose Support or Concern.' });
+        const comment = String((b && b.comment) ?? '').trim();
+        if (/[<>\u0000-\u001f]/.test(comment)) return send(res, 400, { error: 'invalid text', message: 'The comment cannot contain < or > or control characters.' });
+        if (comment.length > 280) return send(res, 400, { error: 'too long', message: 'Keep the comment to 280 characters.' });
+        if (kind === 'concern' && comment.length < 10) return send(res, 400, { error: 'too short', message: 'Say what the concern is, in at least 10 characters.' });
+        const cur: any = ((data.state as any).P || []).find((x: any) => x.id === String((b && b.id) ?? ''));
+        if (!cur || cur.status === 'Merged' || cur.status === 'draft') return send(res, 404, { error: 'not found', message: 'That initiative was not found.' });
+        if (owns(cur, me)) return send(res, 403, { error: 'permission', message: 'You submitted this initiative. Support has to come from someone else.' });
+        const k = crypto.createHash('sha256').update(me.sso ? 'e:' + String(me.email).toLowerCase() : 'n:' + String(me.name).toLowerCase()).digest('hex').slice(0, 12);
+        const by = me.sso ? me.name : me.role === 'admin' ? 'Admin' : me.name;
+        const list = (Array.isArray(cur.support) ? cur.support : []).filter((s: any) => s && s.k !== k);
+        list.push({ by, at: today(), kind, comment, k });
+        const body: any = { up: { P: [Object.assign({}, cur, { support: list.slice(-50) })] }, del: {} };
+        const prev = JSON.parse(JSON.stringify(data.state));
+        data.rev += 1; applyPatch(data.state, body, data.rev, by); stampDiff(prev, data.state, data.rev, by);
+        audit(by, (kind === 'concern' ? 'Raised a concern on ' : 'Supported ') + cur.id, [cur.id]); await persist();
+        return send(res, 200, { rev: data.rev, state: viewState() });
       }
       if (p === '/api/search') {
         let b: any; try { b = JSON.parse(await readBody(req, 8 * 1024)); } catch (e: any) { return send(res, e.code === 413 ? 413 : 400, { error: 'bad body' }); }
@@ -404,6 +445,14 @@ const server = http.createServer(async (req, res) => {
         const conflicts = applyPatch(data.state, body, data.rev, by);
         stampDiff(prev, data.state, data.rev, by);
         stampOwner(prev, data.state, body, me.sso ? me.email : '');
+        // Tell the track owner (Teams, a dummy until the webhook is set) when something new is waiting for them.
+        for (const it of ((body.up as any).P || []) as any[]) {
+          const was = ((prev as any).P || []).find((x: any) => x.id === it.id);
+          if (it.status !== 'Awaiting review' || (was && was.status === 'Awaiting review')) continue;
+          const o: any = trackOwners()[it.track] || {};
+          const text = submittedText(it, o.name || '', cfg.PUBLIC_URL, !!(was && was.status === 'Returned'));
+          void sendWebhook(text).then((ok) => recordOutbox(data, { at: new Date().toISOString(), channel: 'teams', kind: 'submitted', ref: it.id, text, state: !teamsConnected(cfg) ? 'not connected' : ok ? 'sent' : 'failed' }));
+        }
         const nUp = Object.values<any[]>(body.up).reduce((n, a) => n + a.length, 0), nDel = Object.values<any[]>(body.del).reduce((n, a) => n + a.length, 0);
         const ids = [...Object.entries<any[]>(body.up).flatMap(([c, a]) => a.map((x) => c + ':' + x.id)), ...Object.entries<string[]>(body.del).flatMap(([c, a]) => a.map((x) => 'deleted ' + c + ':' + x))];
         audit(by, 'Changed ' + nUp + ' item(s), deleted ' + nDel + ' (' + need.join(', ') + ')' + (rp.merged.length ? ', combined with others\' changes to ' + rp.merged.length : ''), ids); await persist();

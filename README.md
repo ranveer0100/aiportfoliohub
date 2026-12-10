@@ -123,7 +123,7 @@ Node 22.18+ (runs the TypeScript sources directly and has built-in SQLite). The 
 | REG_DAYS / STALE_DAYS | 14 / 30 | Escalation thresholds (starting values) |
 | TELEMETRY_CONNECTED | false | Hide the "telemetry not connected" note |
 | WEBHOOK_URL | empty | Notify on new high/warn findings |
-| ANTHROPIC_API_KEY | empty | Optional Claude summaries (untested; needs InfoSec approval) |
+| ANTHROPIC_API_KEY | empty | Optional, off by default and not needed. Adds a short written summary to new submissions if you ever choose to use it (untested; needs InfoSec approval). Nothing on the screens depends on it |
 
 ## Deploy to AWS or Azure
 Build the image, push it to your registry (ECR/ACR), run it as a single container (ECS Fargate, App Runner, Azure Container Apps) with a persistent volume at `/data` (EFS / Azure Files) and the env vars above, behind HTTPS. Not tested on either cloud from here.
@@ -176,6 +176,20 @@ Ownership: the person who added the item, or a named owner on it (initiative own
 
 Roles are read from Okta groups at sign-in; sessions last 4 hours. A person in none of the groups (when a Contributor group is set) gets no session. `API_TOKEN` stays required as a break-glass admin key and for automation. `PERSONAL_KEYS=false` stops accepting personal keys and points the request-access page to Okta groups. Not tested against a real Okta tenant: the tests use a fake Okta that follows the same protocol.
 
+## Track owners, approval and stakeholder support
+
+- **Track owners:** an admin sets an owner (and an optional deputy) for each product track on the Access page, with name and Okta email. The email must match the person's Okta sign-in. Everyone sees the names; emails stay on the server.
+- **Queue card header:** each card leads with a highlighted line such as "Marketing · Professional Archive" and who approves it.
+- **Approval:** the owner of the track approves, reuses, extends or sends back initiatives in that track. The board (Reviewers and Admins) decides duplicates, anything that touches another track, merges, and any track with no owner set. An owner cannot approve their own submission. The server enforces this on the save route and the decision route, not only on the buttons.
+- **Support:** any signed-in person can add Support or Raise a concern with a short comment (280 characters, a concern needs at least 10). One response per person; sending again replaces it. It is advice and does not block approval. The submitter cannot support their own initiative.
+- **Dashboard:** the status column shows who an initiative is waiting on and the support and concern counts; the detail panel lists the responses.
+- **Teams (dummy until connected):** a new or resubmitted initiative sends "Waiting for <owner>, the track owner", or says the board decides when no owner is set.
+- **Limits:** owners are matched by email, so only people signed in with Okta can be track owners. Personal-key holders count as the board. "Touches another track" is judged from the reuse parent and open overlap flags, not from every link between initiatives.
+
+## Suggested domain and type
+
+The Submit page, the Review queue and the agent suggest a domain and type from the data already stored in the Hub. The closest initiative or catalogue entry, by keyword similarity, supplies its own stored type and domain, and the suggestion says which entry it came from (for example "Taken from AI-101 ..."). If nothing stored is close enough, it says so and suggests nothing. No outside AI service is called. The match strength shown (High, Medium, Low) is a word-overlap score, not a judgement of meaning.
+
 ## Board decisions, Teams and Jira
 
 The Review queue buttons depend on what the submitter asked for:
@@ -189,7 +203,7 @@ The Review queue buttons depend on what the submitter asked for:
 - **Link to the parent:** approving a reuse or extension adds the child to the parent. The parent's detail and the Dashboard's Related column then show "Extended by" and "Reused by".
 - **Merge:** the merged initiative's scope and capabilities are kept as a note on the target, and other initiatives that pointed at it are repointed.
 - **Request changes:** the board writes a comment. The submitter sees it as status "Returned", edits the same record and resubmits it (it keeps its id and history). The owner of a Returned initiative may resubmit even as a Contributor.
-- **Who decides:** Reviewers and Admins. Okta Contributors cannot record board decisions.
+- **Who decides:** the owner of the initiative's product track, Reviewers and Admins (see the next section). Other Okta Contributors cannot record board decisions.
 - **Teams:** each decision sends a message to `WEBHOOK_URL` (format set by `WEBHOOK_FORMAT`). Until a webhook is set, the message is only recorded.
 - **Jira:** approving creates a Jira issue (default type Epic) in `JIRA_PROJECT` through `JIRA_BASE_URL`, using `JIRA_EMAIL` and `JIRA_TOKEN`. Until those are set, the initiative shows "Jira ticket pending", and nothing is created. After you connect Jira, the Access page has a button that creates tickets for approved initiatives that are waiting.
 - **Access page, Integrations:** shows what is connected and the last 20 messages and Jira calls with their state (Recorded only, Sent, Failed).

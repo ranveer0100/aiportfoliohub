@@ -221,6 +221,12 @@ table.pt{width:100%;border-collapse:collapse;min-width:980px}
 .qcard{margin-bottom:16px}
 .qhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .qmeta{color:var(--muted);font-size:13px;margin-top:2px}
+.trackband{display:flex;justify-content:space-between;align-items:center;gap:6px 16px;flex-wrap:wrap;background:rgba(90,120,220,.13);background:color-mix(in srgb,var(--brand) 14%,transparent);border-left:4px solid var(--brand);border-radius:8px;padding:9px 12px;margin:10px 0 4px;font-size:14px}
+.trackband .tb{font-weight:600;color:var(--ink)}
+.trackband .ap{color:var(--muted);font-size:13px}
+.supp{border-top:1px solid var(--line,#e5e7eb);margin-top:12px;padding-top:10px;font-size:13.5px}
+.supp .who{margin:3px 0;color:var(--muted)}
+.supp .who.con{color:var(--warn,#a15c00)}
 .qbody{display:grid;grid-template-columns:1fr 1.2fr;gap:24px;margin-top:14px}
 .decide{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);align-items:center}
 .decide .hint{color:var(--muted);font-size:12.5px;margin-left:auto}
@@ -482,28 +488,28 @@ const P=[
 ];
 P.forEach(p=>{p.log=p.log||[];p.n=+p.id.slice(3)});
 const X={
-'AI-101':['Claude API · AWS Lambda','Customer experience',['AI-102','AI-118'],'Roll out to Enterprise Archive queues','Yes'],
-'AI-102':['Claude API · Node service','Customer experience',['AI-101'],'Add Fabric chat surface','Yes'],
+'AI-101':['LLM API · AWS Lambda','Customer experience',['AI-102','AI-118'],'Roll out to Enterprise Archive queues','Yes'],
+'AI-102':['LLM API · Node service','Customer experience',['AI-101'],'Add Fabric chat surface','Yes'],
 'AI-103':['Azure Document Intelligence · Python','Cost reduction',['AI-117','AI-123'],'Publish receipt template for reuse','Yes'],
-'AI-104':['Claude API · Azure Functions','Legal and compliance',[],'Get data retention sign-off from Legal Ops','No'],
-'AI-105':['Claude API · CRM connector','Revenue growth',['AI-122'],'Confirm CRM API quota','Yes'],
+'AI-104':['LLM API · Azure Functions','Legal and compliance',[],'Get data retention sign-off from Legal Ops','No'],
+'AI-105':['LLM API · CRM connector','Revenue growth',['AI-122'],'Confirm CRM API quota','Yes'],
 'AI-106':['Shared retrieval index (AI-107)','Customer experience',['AI-107','AI-120'],'Load partner help articles into the index','Yes'],
-'AI-107':['Claude API · pgvector index','Productivity',['AI-106','AI-108','AI-120'],'Review access controls before adding HR content','No'],
+'AI-107':['LLM API · pgvector index','Productivity',['AI-106','AI-108','AI-120'],'Review access controls before adding HR content','No'],
 'AI-108':['Shared retrieval index (AI-107)','People and culture',['AI-107'],'Board to decide: merge with AI-107 or keep separate','No'],
 'AI-109':['Custom ML · SageMaker','Risk and fraud',[],'Escalate labelled data release to the data owner','Yes'],
 'AI-110':['Custom ML · Databricks','Revenue growth',['AI-111'],'Agree churn definition with Finance','Yes'],
 'AI-111':['Custom ML · Databricks','Revenue growth',['AI-110'],'Re-plan around the warehouse migration','Yes'],
-'AI-112':['Claude API · GitHub Actions','Developer productivity',['AI-113'],'Extend to mobile repositories','No'],
-'AI-113':['Claude API · GitHub Actions','Developer productivity',['AI-112'],'Board to decide: extend AI-112 or build separately','No'],
-'AI-114':['Claude API · ATS integration','People and culture',[],'Start fairness and bias review','No'],
-'AI-115':['Vendor MT service · Claude API','Customer experience',['AI-102'],'Add glossary for payments terms','Yes'],
-'AI-116':['Claude API · CMS plug-in','Revenue growth',[],'Confirm brand-voice guardrails with Marketing','No'],
+'AI-112':['LLM API · GitHub Actions','Developer productivity',['AI-113'],'Extend to mobile repositories','No'],
+'AI-113':['LLM API · GitHub Actions','Developer productivity',['AI-112'],'Board to decide: extend AI-112 or build separately','No'],
+'AI-114':['LLM API · ATS integration','People and culture',[],'Start fairness and bias review','No'],
+'AI-115':['Vendor MT service · LLM API','Customer experience',['AI-102'],'Add glossary for payments terms','Yes'],
+'AI-116':['LLM API · CMS plug-in','Revenue growth',[],'Confirm brand-voice guardrails with Marketing','No'],
 'AI-117':['Azure Document Intelligence · Mobile SDK','Cost reduction',['AI-103'],'Board to decide on merge with AI-103','No'],
-'AI-118':['Claude API · Kafka stream','Customer experience',['AI-101'],'Tune alert threshold with team leads','Yes'],
-'AI-119':['Claude API · in-app SDK','Revenue growth',['AI-102'],'Confirm reuse of the AI-102 assistant framework','Yes'],
-'AI-120':['Claude API · vector index','Revenue growth',['AI-106','AI-107'],'Board to decide overlap with AI-106 and AI-107','No'],
+'AI-118':['LLM API · Kafka stream','Customer experience',['AI-101'],'Tune alert threshold with team leads','Yes'],
+'AI-119':['LLM API · in-app SDK','Revenue growth',['AI-102'],'Confirm reuse of the AI-102 assistant framework','Yes'],
+'AI-120':['LLM API · vector index','Revenue growth',['AI-106','AI-107'],'Board to decide overlap with AI-106 and AI-107','No'],
 'AI-121':['Custom ML · SageMaker','Cost reduction',[],'Align feature pipeline with Data Science','No'],
-'AI-122':['Claude API · Teams and Zoom connectors','Productivity',['AI-105'],'Expand to Cognition meetings','No'],
+'AI-122':['LLM API · Teams and Zoom connectors','Productivity',['AI-105'],'Expand to Cognition meetings','No'],
 'AI-123':['Azure Document Intelligence · Python','Legal and compliance',['AI-103'],'Legal to define the redaction accuracy bar','No'],
 'AI-124':['Custom ML · Databricks','Revenue growth',[],'Agree regional data access with Sales Ops','Yes']
 };
@@ -597,7 +603,7 @@ function findMatches(q,cap){
 /* ---------- register helpers ---------- */
 function emptyF(){return {q:'',dept:'',track:'',stage:'',status:'',flag:'',cat:'',rev:'',dom:'',origin:''}}
 function emptyDraft(){return {name:'',problem:'',init:'',dept:'',track:'',biz:'',deliv:'',cap:'',prov:[newProv()],cons:[],doms:[],plat:'',tag:'',rev:'',related:'',outcome:'',target:'',reuse:'',reuseWhy:'',kw:'',sel:'',selName:'',selScore:0,selMode:'',selScope:'',selCaps:'',selValue:'',none:false,resubmit:''}}
-const PLATFORMS=['Claude API · AWS Lambda','Claude API · Azure Functions','Azure Document Intelligence · Python','Custom ML · SageMaker','Custom ML · Databricks','Vendor SaaS','Shared retrieval index (AI-107)','Other'];
+const PLATFORMS=['LLM API · AWS Lambda','LLM API · Azure Functions','Azure Document Intelligence · Python','Custom ML · SageMaker','Custom ML · Databricks','Vendor SaaS','Shared retrieval index (AI-107)','Other'];
 const CATEGORIES=['Customer experience','Productivity','Developer productivity','Revenue growth','Cost reduction','Risk and fraud','Legal and compliance','People and culture'];
 function ovStatus(p){
   if(p.status==='Merged')return 'Merged';
@@ -810,7 +816,7 @@ function dashboard(){
    ${domainCoverage()}
 
   <div class="block" style="margin-top:16px">
-    <h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Portfolio insights <span class="pill ai">Drafted by Claude</span></h2>
+    <h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Portfolio insights <span class="pill ai">Generated from the data</span></h2>
     <div class="insights">
       <div class="insight"><p>Three of this week's new requests (AI-117, AI-120, AI-108) ask for document search or extraction that already runs in AI-103 and AI-107. Redirecting them could save an estimated 14 team-weeks.</p></div>
       <div class="insight"><p>Risk Intelligence has the most blocked work. AI-109 is in the 2027 revenue deck, yet it has waited four weeks for a labelled data release and its validation slot with Risk is not until November.</p></div>
@@ -857,7 +863,7 @@ function dashboard(){
   </div>
 
   <div class="grid geq">
-    <div class="block"><h2>Duplicates and overlaps to review</h2><p class="sub">Matched by Claude against all initiatives. The board decides.</p><div class="rowlist">${dupList}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="queue">Open review queue</button></p></div>
+    <div class="block"><h2>Duplicates and overlaps to review</h2><p class="sub">Matched by keyword similarity against all initiatives. The board decides.</p><div class="rowlist">${dupList}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="queue">Open review queue</button></p></div>
     <div class="block"><h2>Reuse opportunities</h2><p class="sub">Existing capabilities that could shorten delivery.</p><div class="rowlist">${reuseList}</div><p style="margin-top:12px"><button class="btn sm" type="button" data-a="go" data-v="catalogue">Browse the catalogue</button></p></div>
   </div>
 
@@ -920,7 +926,7 @@ function intake(){
   const d=S.draft,sel=!!d.sel;
   const hint=sel?`<p class="muted" style="margin:0 0 10px">Platform, category and domain come from ${esc(d.sel)}. Open <b>More details</b> only if yours differ.</p>`:'';
   const more=`${fieldHtml('deliv','Delivery owner (if known)','text')}${provHtml()}${fieldHtml('plat','Platform / stack','select',PLATFORMS)}${fieldHtml('tag','Category tag','select',CATEGORIES)}${fieldHtml('rev','In the 2027 revenue deck?','select',['Yes','No','Not sure'])}${fieldHtml('related','Related initiatives (IDs, optional)','text')}${fieldHtml('outcome','Expected outcome','textarea')}`;
-  return `${header('Submit an AI initiative','Describe your idea. Claude checks it against existing initiatives, then you reuse or extend one, or submit something new.')}
+  return `${header('Submit an AI initiative','Describe your idea. The Hub checks it against existing initiatives, then you reuse or extend one, or submit something new.')}
   ${d.resubmit&&byId(d.resubmit)?`<div class="rec" style="margin-bottom:14px;border-color:var(--warn)"><b>Resubmitting ${esc(d.resubmit)}.</b> The board asked: <i>${esc((byId(d.resubmit).changes||{}).comment||'for changes')}</i> Update what they asked for and submit again. It keeps its ID. <button class="btn sm" type="button" data-a="resetdraft">Cancel</button></div>`:''}
   <div class="block"><div class="muted" style="font-size:12.5px">Step 1 of 2</div><h2>Describe your idea and check what already exists</h2>
    <p class="sub">Type keywords, a name and a sentence about the problem. Matches appear below as you type.</p>
@@ -944,7 +950,7 @@ function intake(){
      <button class="btn" type="button" data-a="sample">Fill with an example</button>
      <button class="btn" type="button" data-a="resetdraft">Clear form</button>
    </div>
-   <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">What happens after you submit</summary><ol class="next"><li>Domain classification: Claude suggests domains from your capabilities, and you confirm them.</li><li>Similarity and reusability analysis: the scan covers initiatives, catalogue entries and the Tool Registry. It is saved with your submission.</li><li>Governance review: the board decides. Claude only recommends.</li></ol></details>
+   <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">What happens after you submit</summary><ol class="next"><li>Domain classification: the Hub reads domains from your capabilities and the stored catalogue, and you confirm them.</li><li>Similarity and reusability analysis: the scan covers initiatives, catalogue entries and the Tool Registry. It is saved with your submission.</li><li>Governance review: the owner of your product track approves it; the board takes duplicates and work that spans tracks. The scan only recommends.</li></ol></details>
   </div>`;
 }
 function recText(m){
@@ -981,7 +987,7 @@ function submitDraft(){
   });
   const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome||(d.sel?(d.selValue||'').trim():''),roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')').concat(d.sel?[(d.selMode==='Extend'?'Extends ':'Reuses ')+d.selName+' ('+d.sel+')']:[]),flags,log:old?(old.log||[]).concat([['Resubmitted after changes were requested',d.init,TODAY]]):[],gate:{},plat:d.plat||(par&&par.plat)||'To be confirmed',tag:d.tag||(par?par.tag:''),rev:d.rev==='Yes'?'Yes':'No',related:[...new Set([...(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),...(d.sel?[d.sel]:[])])],follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom),...(par&&!rows.length?(par.domTags||[]):[])].filter(Boolean))],scan:scanSummary(ov),reuse:d.sel?{decision:d.selMode==='Extend'?'Extend the existing work':'Reuse as is',ref:d.sel,name:d.selName,score:+d.selScore||0,kind:'initiative',scope:(d.selScope||'').trim(),capabilities:(d.selCaps||'').trim(),value:(d.selValue||'').trim(),why:selWhy(d),at:TODAY,by:d.init}:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
   if(old){P[P.indexOf(old)]=p;p.sub=old.sub}else P.unshift(p);
-  EVENTS.unshift([TODAY,p.id+(old?' resubmitted by ':' submitted by ')+d.init+'.'+(flags.length?' Claude found '+flags.length+' match'+(flags.length>1?'es':'')+'.':'')+(prov.filter(r=>r.capId).length?' '+prov.filter(r=>r.capId).length+' capability stub'+(prov.filter(r=>r.capId).length>1?'s':'')+' added to the catalogue as Proposed.':''),p.id]);
+  EVENTS.unshift([TODAY,p.id+(old?' resubmitted by ':' submitted by ')+d.init+'.'+(flags.length?' The scan found '+flags.length+' match'+(flags.length>1?'es':'')+'.':'')+(prov.filter(r=>r.capId).length?' '+prov.filter(r=>r.capId).length+' capability stub'+(prov.filter(r=>r.capId).length>1?'s':'')+' added to the catalogue as Proposed.':''),p.id]);
   S.draft=emptyDraft();S.errs=[];S.follow=p.id;
   go('queue');toast(p.id+(old?' resubmitted for review. Scanned ':' submitted. Follow it under Catalog. Scanned ')+scanned+' initiatives, '+liveCaps().length+' catalogue entries and '+(REG.tools.length+REG.servers.length)+' registry items'+(ov.same[0]?'. Closest: '+ov.same[0].id+' ('+ov.same[0].score+'%).':'.'));
 }
@@ -989,7 +995,7 @@ function submitDraft(){
 /* ---------- REVIEW QUEUE ---------- */
 function queueCards(){
   const Q=P.filter(isQueued);
-  const head=header('Review queue','New submissions and flagged overlaps that need a board decision. Claude recommends; you decide.');
+  const head=header('Review queue','New submissions and flagged overlaps that need a board decision. The scan recommends; the board decides.');
   if(!Q.length)return head+`<div class="block"><h2>The queue is clear</h2><p class="sub">New submissions and flagged overlaps will appear here.</p><button class="btn primary" type="button" data-a="go" data-v="intake">Submit an initiative</button></div>`;
   return head+Q.map(p=>{
     const fl=openFlags(p);const dupTop=fl.filter(f=>f.t==='dup'||f.t==='sim').sort((a,b)=>b.score-a.score)[0];
@@ -1003,14 +1009,73 @@ function queueCards(){
     const og=originOf(p),pref=(p.reuse&&p.reuse.ref)||'',typed=og!=='new'&&pref;
     if(typed){rec=`${esc(p.init)} asks to ${og==='extend'?'extend':'reuse'} <b>${esc(pref)}</b>. Check the scope, capabilities and value on the left, then approve it or send it back with a comment.`+(dupTop&&dupTop.t==='dup'?` The scan also found it ${dupTop.score}% similar to ${esc(dupTop.ref)}; merge it if that is really the same work.`:'');sug=og}
     const b=(k,label)=>`<button class="btn ${sug===k?'primary':''}" type="button" data-a="decide" data-id="${p.id}" data-k="${k}">${label}</button>`;
-    const choices=typed?b(og,(og==='extend'?'Approve extension of ':'Approve reuse of ')+esc(pref))+(dupTop&&dupTop.t==='dup'?b('merge','Merge into '+esc(mergeRef)):''):(dupTop&&dupTop.t==='dup'?b('merge','Merge into '+esc(mergeRef)):'')+(dupTop?b('reuse','Continue and reuse shared work')+b('keep','Keep as separate initiative'):b('approve','Approve to discovery'));
+    const choices=typed?b(og,(og==='extend'?'Approve extension of ':'Approve reuse of ')+esc(pref))+(dupTop&&dupTop.t==='dup'?(isBoard()?b('merge','Merge into '+esc(mergeRef)):''):''):(dupTop&&dupTop.t==='dup'?(isBoard()?b('merge','Merge into '+esc(mergeRef)):''):'')+(dupTop?b('reuse','Continue and reuse shared work')+(isBoard()?b('keep','Keep as separate initiative'):''):b('approve','Approve to discovery'));
     const decideBar=S.chg===p.id?`<div class="decide" style="display:block"><label for="chgtxt" style="font-weight:500">What should ${esc(p.init)} change?</label><textarea id="chgtxt" data-chg="1" placeholder="A sentence or two. The submitter sees this." style="width:100%;min-height:70px;margin:6px 0">${esc(S.chgText||'')}</textarea>${S.chgErr?'<small style="color:var(--bad)">Add a short comment so they know what to change.</small>':''}<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary" type="button" data-a="chgsend" data-id="${p.id}">Send back</button><button class="btn" type="button" data-a="chgcancel">Cancel</button></div></div>`:`<div class="decide">${choices}<button class="btn" type="button" data-a="chgopen" data-id="${p.id}">Request changes</button><span class="hint">Decision is recorded with your name and date.</span></div>`;
     return `<div class="block qcard">
-     <div class="qhead"><div><h2><button class="link" type="button" data-a="open" data-id="${p.id}" style="font-family:var(--serif);font-size:20px;font-weight:500;color:var(--ink)">${esc(p.name)}</button></h2><div class="qmeta">${p.id} · ${esc(p.init)}, ${esc(p.dept)} · ${esc(p.track)} · submitted ${fd(p.sub)}</div></div>${pill(p.status==='Awaiting review'?'Awaiting review':'On track').replace('On track','Flagged').replace('ok','warn')}</div>
+     <div class="qhead"><div><h2><button class="link" type="button" data-a="open" data-id="${p.id}" style="font-family:var(--serif);font-size:20px;font-weight:500;color:var(--ink)">${esc(p.name)}</button></h2><div class="qmeta">${p.id} · ${esc(p.init)} · submitted ${fd(p.sub)}</div></div>${pill(p.status==='Awaiting review'?'Awaiting review':'On track').replace('On track','Flagged').replace('ok','warn')}</div>
+     ${trackBand(p)}
      <div class="qbody"><div><p style="font-weight:500">Problem</p><p class="muted" style="margin-bottom:10px">${esc(p.problem)}</p><p style="font-weight:500">Expected outcome</p><p class="muted">${esc(p.outcome)}</p><p class="muted" style="margin-top:10px">Business owner ${esc(p.biz)} · Target ${fd(p.target)}</p>${reuseBlock(p,true)}${capsSummary(p)}</div>
-     <div><p style="font-weight:500;margin-bottom:6px">What Claude found</p>${fl.map(f=>`<div class="match"><div style="display:flex;justify-content:space-between;gap:10px"><span><span class="flag ${f.t}">${f.t==='dup'?'Duplicate':f.t==='sim'?'Similar':'Reuse'}</span> <b>${f.ref.startsWith('C')?esc(refName(f.ref)):f.ref+' '+esc(refName(f.ref))}</b></span><span class="score">${f.score}%</span></div><div class="mbar"><i class="${f.score>=75?'hot':f.score>=50?'mid':''}" style="width:${f.score}%"></i></div><div class="muted" style="font-size:12.5px">${esc(f.why)}</div></div>`).join('')}<div class="rec"><b>Suggested:</b> ${rec}</div></div></div>
-     ${decideBar}</div>`;
+     <div><p style="font-weight:500;margin-bottom:6px">What the scan found</p>${fl.map(f=>`<div class="match"><div style="display:flex;justify-content:space-between;gap:10px"><span><span class="flag ${f.t}">${f.t==='dup'?'Duplicate':f.t==='sim'?'Similar':'Reuse'}</span> <b>${f.ref.startsWith('C')?esc(refName(f.ref)):f.ref+' '+esc(refName(f.ref))}</b></span><span class="score">${f.score}%</span></div><div class="mbar"><i class="${f.score>=75?'hot':f.score>=50?'mid':''}" style="width:${f.score}%"></i></div><div class="muted" style="font-size:12.5px">${esc(f.why)}</div></div>`).join('')}<div class="rec"><b>Suggested:</b> ${rec}</div></div></div>
+     ${supportBlock(p)}
+     ${canDecide(p)?decideBar:`<div class="decide"><span class="hint">${waitingNote(p)}</span></div>`}</div>`;
   }).join('');
+}
+
+/* ---------- track owners, who can decide, and stakeholder support ---------- */
+const OWNERS=()=>((LIVE.meta&&LIVE.meta.settings&&LIVE.meta.settings.trackOwners)||{});
+const trackOwnerOf=t=>{const o=OWNERS()[t];return o&&o.name?o:null};
+const normN=x=>String(x||'').trim().toLowerCase();
+const isBoard=()=>!LIVE.on||ME.role==='admin'||ME.hubRole==='Reviewer'||(!ME.hubRole&&!!(ME.perms&&ME.perms.edit));
+const ownsTrack=t=>(ME.ownsTracks||[]).includes(t);
+const isSubmitter=p=>!!ME.name&&normN(ME.name)===normN(p.init);
+/** Why the board, not the track owner, has to decide. Mirrors the server, which is what actually enforces it. */
+function needsBoard(p){
+  const open=(p.flags||[]).filter(f=>f.d==='open');
+  const dup=open.find(f=>f.t==='dup');
+  if(dup)return 'It is flagged as a possible duplicate of '+dup.ref+'.';
+  const other=new Set(),par=p.reuse&&p.reuse.ref?byId(p.reuse.ref):null;
+  if(par&&par.track&&par.track!==p.track)other.add(par.track);
+  open.filter(f=>f.t==='sim'||f.t==='reuse').forEach(f=>{const q=byId(f.ref);if(q&&q.track&&q.track!==p.track)other.add(q.track)});
+  return other.size?'It touches '+[...other].join(', ')+', not only '+p.track+'.':'';
+}
+function canDecide(p){
+  if(isBoard())return true;
+  return ownsTrack(p.track)&&!isSubmitter(p)&&!needsBoard(p);
+}
+/** The highlighted header of a queue card: department and track, and who approves. */
+function trackBand(p){
+  const o=trackOwnerOf(p.track),nb=needsBoard(p);
+  let ap;
+  if(nb)ap=`The board decides. ${esc(nb)}`;
+  else if(o)ap=`Approver: <b style="color:var(--ink);font-weight:500">${esc(o.name)}</b>, ${esc(p.track)} owner${o.deputy?' (deputy '+esc(o.deputy)+')':''}`;
+  else ap=`No owner is set for ${esc(p.track)}, so the board decides.`;
+  return `<div class="trackband"><span class="tb">${esc(p.dept||'No department')} · ${esc(p.track)}</span><span class="ap">${ap}</span></div>`;
+}
+/** Why this person has no decision buttons on a card. */
+function waitingNote(p){
+  const o=trackOwnerOf(p.track),nb=needsBoard(p);
+  if(isSubmitter(p)&&ownsTrack(p.track))return 'You submitted this, so another approver has to decide.';
+  if(nb)return 'Waiting for the board. '+nb;
+  return o?`Waiting for ${esc(o.name)}, the ${esc(p.track)} owner, or the board.`:'Waiting for the board.';
+}
+const supOf=p=>(p.support||[]).filter(x=>x.kind==='support');
+const conOf=p=>(p.support||[]).filter(x=>x.kind==='concern');
+function supportBlock(p){
+  const L=p.support||[],su=supOf(p),co=conOf(p);
+  const mine=!isSubmitter(p)&&(!LIVE.on||ME.role!=='viewer');
+  const open=S.sup&&S.sup.id===p.id;
+  const form=open?`<div style="margin-top:8px"><label for="suptxt" style="font-weight:500">${S.sup.kind==='concern'?'What is the concern?':'Why do you support it? (optional)'}</label><textarea id="suptxt" data-sup="1" maxlength="280" placeholder="${S.sup.kind==='concern'?'A sentence or two the approver can act on.':'For example: our team needs this.'}" style="width:100%;min-height:60px;margin:6px 0">${esc(S.supText||'')}</textarea>${S.supErr?'<small style="color:var(--bad)">Say what the concern is, in at least 10 characters.</small>':''}<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary" type="button" data-a="supsend" data-id="${esc(p.id)}">${S.sup.kind==='concern'?'Send concern':'Send support'}</button><button class="btn" type="button" data-a="supcancel">Cancel</button></div></div>`:'';
+  const btns=mine&&!open?`<span style="display:inline-flex;gap:8px;margin-left:10px"><button class="btn sm" type="button" data-a="supopen" data-id="${esc(p.id)}" data-k="support">Support</button><button class="btn sm" type="button" data-a="supopen" data-id="${esc(p.id)}" data-k="concern">Raise a concern</button></span>`:'';
+  const who=L.map(x=>`<div class="who ${x.kind==='concern'?'con':''}"><b style="font-weight:500">${esc(x.by)}</b> ${x.kind==='concern'?'raised a concern':'supports this'}${x.comment?': '+esc(x.comment):''}</div>`).join('');
+  return `<div class="supp"><div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="font-weight:500">Stakeholder support</b><span class="muted" style="margin-left:8px">${su.length} support${co.length?' · '+co.length+' concern'+(co.length===1?'':'s'):''}</span>${btns}</div>${who||'<div class="muted" style="margin-top:4px">No responses yet. Anyone signed in can add theirs. It is advice for the approver and does not block approval.</div>'}${form}</div>`;
+}
+function sendSupport(id,kind,comment){
+  const p=byId(id);
+  if(!LIVE.on){const by=window.__USER__||'You';p.support=(p.support||[]).filter(x=>x.by!==by).concat([{by,at:TODAY,kind,comment,k:by}]);S.sup=null;S.supText='';render();toast(kind==='concern'?'Your concern is recorded.':'Thanks. Your support is recorded.');return}
+  return fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,kind,comment})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
+    if(!ok){toast(j.message||'Could not record your response.');return}
+    LIVE.rev=j.rev;liveMerge(j.state);S.sup=null;S.supText='';S.supErr=false;render();toast(kind==='concern'?'Your concern is recorded.':'Thanks. Your support is recorded.');
+  }).catch(()=>toast('Could not reach the server.'));
 }
 /** Initiatives that said they reuse or extend this one. Derived from their own decision, so there is nothing extra to keep in step. */
 const buildersOn=p=>P.filter(c=>c.id!==p.id&&c.reuse&&c.reuse.ref===p.id&&/^(Reuse|Extend)/.test(c.reuse.decision||'')&&c.status!=='Merged'&&c.status!=='Returned'&&c.status!=='draft');
@@ -1122,9 +1187,9 @@ function drawer(p){
   return `<div class="scrim" data-a="close"></div><aside class="drawer" ${S._same?'style="animation:none"':''} role="dialog" aria-label="${esc(p.name)}">
    <div class="dhead"><div><span class="muted">${p.id} · ${esc(p.cap)}</span><h2>${esc(p.name)}</h2><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${pill(p.status)}<span class="pill mute">${esc(STAGES[p.stage])}</span>${p.mergedInto?`<span class="pill mute">Merged into ${p.mergedInto}</span>`:''}</div></div><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>
    ${actionBlock(p)}
-   <div class="block dsec"><h3>Ownership</h3><div class="facts"><div><span>Initiated by</span><b>${esc(p.init)}</b></div><div><span>Business owner</span><b>${esc(p.biz)}</b></div><div><span>Delivery owner</span><b>${p.deliv?esc(p.deliv):'Not assigned'}</b></div><div><span>Department</span><b>${esc(p.dept)}</b></div><div><span>Product track</span><b>${esc(p.track)}</b></div><div><span>Submitted</span><b>${fd(p.sub)}</b></div><div><span>Platform / stack</span><b>${esc(p.plat)}</b></div><div><span>Category tag</span><b>${esc(p.tag)}</b></div><div><span>2027 revenue deck</span><b>${p.rev==='Yes'?'In the deck':'Not in the deck'}</b></div></div></div>
+   <div class="block dsec"><h3>Ownership</h3><div class="facts"><div><span>Initiated by</span><b>${esc(p.init)}</b></div><div><span>Business owner</span><b>${esc(p.biz)}</b></div><div><span>Delivery owner</span><b>${p.deliv?esc(p.deliv):'Not assigned'}</b></div><div><span>Track owner (${esc(p.track)})</span><b>${trackOwnerOf(p.track)?esc(trackOwnerOf(p.track).name):'Not set'}</b></div><div><span>Department</span><b>${esc(p.dept)}</b></div><div><span>Product track</span><b>${esc(p.track)}</b></div><div><span>Submitted</span><b>${fd(p.sub)}</b></div><div><span>Platform / stack</span><b>${esc(p.plat)}</b></div><div><span>Category tag</span><b>${esc(p.tag)}</b></div><div><span>2027 revenue deck</span><b>${p.rev==='Yes'?'In the deck':'Not in the deck'}</b></div></div></div>
    <div class="block dsec"><h3>Register notes</h3><div class="facts" style="grid-template-columns:1fr 1fr"><div><span>Related initiatives</span><b>${relLinks(p)}</b></div><div><span>Overlap status</span><b><span class="pill ${ovCls(ovStatus(p))}">${ovStatus(p)}</span></b></div><div><span>Open follow-up</span><b>${esc(p.follow)}</b></div><div><span>Jira work item</span><b>${p.jira?p.jira[0]:'None yet'}</b></div></div><p class="muted" style="margin-top:10px">${esc(ovNotes(p))}</p></div>
-   ${changesBlock(p)}${reuseBlock(p)}${buildersBlock(p)}${mergedBlock(p)}
+   ${changesBlock(p)}${reuseBlock(p)}${buildersBlock(p)}${mergedBlock(p)}<div class="block dsec">${supportBlock(p)}</div>
    <div class="block dsec"><h3>Problem and outcome</h3><p>${esc(p.problem)}</p><p class="muted" style="margin-top:6px"><b style="color:var(--ink);font-weight:500">Expected outcome:</b> ${esc(p.outcome)}</p></div>
    ${demoSection(p)}${wfSection(p)}${capSection(p)}${regSection(p)}<div class="block dsec"><h3>Lifecycle</h3><div class="stepper">${STAGES.map((s,i)=>`<div class="${i<p.stage?'done':i===p.stage?'cur '+cls:''}"><i></i>${s}</div>`).join('')}</div>
     <h3 style="margin-top:22px">Target and forecast</h3>
@@ -1137,7 +1202,7 @@ function drawer(p){
     <table class="mt" style="margin-top:12px"><tr><th>Milestone</th><th>Planned</th><th>Actual or forecast</th><th>State</th></tr>${m.map(x=>`<tr><td>${x.s}</td><td>${fd(x.planned)}</td><td>${fd(x.actual)}</td><td>${x.state==='Done'?'<span class="pill ok">Done</span>':x.state==='In progress'?'<span class="pill info">In progress</span>':x.state==='Awaiting review'?'<span class="pill info">Awaiting review</span>':'<span class="pill mute">Planned</span>'}</td></tr>`).join('')}</table></div>
    <div class="block dsec"><h3>Rollout by product track</h3>${roll}</div>
    <div class="block dsec"><h3>Risks and blockers</h3>${risks}${riskForm}<h3 style="margin-top:16px">Dependencies</h3>${deps}</div>
-   <div class="block dsec"><h3 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Duplicates and reuse <span class="pill ai">Claude</span></h3>${fl}</div>
+   <div class="block dsec"><h3 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Duplicates and reuse</h3>${fl}</div>
    ${log?`<div class="block dsec"><h3>Decision log</h3><table class="mt"><tr><th>Date</th><th>Decision</th><th>By</th></tr>${log}</table></div>`:''}
    </aside>`;
 }
@@ -1243,7 +1308,7 @@ function provHtml(){
   <div class="field full"><label>Domains this initiative touches</label><small>Tagged automatically from the capabilities you declare. Add any other domain it spans.</small><div class="pickchips">${(()=>{const der=new Set([...usedRows(d).map(r=>domOfType(rowType(r))||r.dom),...d.cons.map(id=>(capById(id)||{}).dom)].filter(Boolean));return DOMAINS.map(x=>{const on=der.has(x.name)||(d.doms||[]).includes(x.name);return `<button type="button" class="chip pick ${on?'on':''}" data-a="toggledom" data-v="${esc(x.name)}">${x.n} · ${esc(x.name)}${der.has(x.name)?' <span class="muted">(auto)</span>':''}</button>`}).join('')})()}</div></div>`;
 }
 function capsSummary(p){
-  if(!p.tagged)return `<div style="margin-top:12px"><p style="font-weight:500">Capabilities</p><p class="muted" style="font-size:12.5px">Not tagged yet. Claude's proposal is in Capability backfill.</p></div>`;
+  if(!p.tagged)return `<div style="margin-top:12px"><p style="font-weight:500">Capabilities</p><p class="muted" style="font-size:12.5px">Not tagged yet. The proposal is in Capability backfill.</p></div>`;
   const pr=(p.prov||[]).map(r=>`<div class="muted" style="font-size:12.5px">Provides <b style="color:var(--ink);font-weight:500">${esc(r.type)}</b> ${domTag(r.dom)} ${r.capId?'· '+r.capId+' enters the catalogue as Proposed':'· one-off, not reusable'}</div>`).join('');
   const cs=(p.cons||[]).map(id=>`<div class="muted" style="font-size:12.5px">Consumes <b style="color:var(--ink);font-weight:500">${esc(capName(id))}</b> (${id})</div>`).join('');
   return `<div style="margin-top:12px"><p style="font-weight:500">Capabilities</p>${pr}${cs}${pr||cs?'':'<p class="muted" style="font-size:12.5px">None declared.</p>'}${p.scan?scanLine(p):''}${p.agent?agentLine(p):''}<div style="margin-top:8px"><button class="btn sm" type="button" data-a="edstart" data-id="${p.id}">Edit capabilities</button></div></div>`;
@@ -1254,7 +1319,7 @@ function capSection(p){
   let h='<div class="block dsec"><h3>Capabilities</h3>'+domLine(p);
   if(!p.tagged){
     const b=p.bf;
-    h+=`<p class="muted" style="margin-bottom:8px">Not tagged yet. Claude proposes (${esc(b.conf)} confidence): ${esc(b.note)}</p>`;
+    h+=`<p class="muted" style="margin-bottom:8px">Not tagged yet. The scan proposes (${esc(b.conf)} confidence): ${esc(b.note)}</p>`;
     h+=b.prov.map(x=>`<div class="capitem"><div><b>Provides ${esc(x.type)}</b> ${domTag((TYPE_INFO[x.type]||{}).dom)}</div><span class="muted">${x.capId?x.capId+' already in the catalogue':'new catalogue entry'}</span></div>`).join('');
     h+=b.cons.map(id=>`<div class="capitem"><div><b>Consumes ${esc(capName(id))}</b> ${domTag((capById(id)||{}).dom)}</div><span class="muted">${esc(id)}</span></div>`).join('');
     h+=`<div class="actrow" style="margin-top:10px"><button class="btn primary" type="button" data-a="bfconfirm" data-id="${p.id}">Confirm tags</button>${b.prov.length?'':`<button class="btn" type="button" data-a="bfprov" data-id="${p.id}">It also provides a new capability</button>`}<button class="btn" type="button" data-a="edstart" data-id="${p.id}">Edit before confirming</button></div><p class="muted" style="margin-top:8px;font-size:12.5px">Gates stay locked until tags are confirmed.</p>`;
@@ -1312,12 +1377,12 @@ function backfill(){
       const act=p.tagged?`<div class="actrow"><span class="pill ok">Confirmed</span><button class="btn sm" type="button" data-a="edstart" data-id="${p.id}">Edit</button></div>`:`<div class="actrow"><button class="btn sm primary" type="button" data-a="bfconfirm" data-id="${p.id}">Confirm</button><button class="btn sm" type="button" data-a="edstart" data-id="${p.id}">Edit</button>${p.bf.prov.length?'':`<button class="btn sm" type="button" data-a="bfprov" data-id="${p.id}">Also provides new</button>`}</div>`;
       return `<tr><td><button class="link" type="button" data-a="open" data-id="${p.id}">${p.id}</button><div class="muted" style="font-size:12.5px">${esc(p.name)} · ${STAGES[p.stage]}</div></td><td>${prov}</td><td>${cons}</td><td><span class="pill ${confCls[p.bf.conf]}">${esc(p.bf.conf)}</span><div class="muted" style="font-size:12px;max-width:260px;margin-top:3px">${p.tagged?'':esc(p.bf.note)}</div></td><td>${act}</td></tr>`}).join('');
     return `<div class="block" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2>${t}</h2><span class="muted">${d} of ${L.length} confirmed</span></div><p class="sub">${sub}</p><div class="wbar" style="margin-bottom:12px"><i style="width:${L.length?d/L.length*100:0}%"></i></div>
-    ${L.length?`<div style="overflow-x:auto"><table class="bftab"><tr><th>Initiative</th><th>Provides (type, domain)</th><th>Consumes</th><th>Claude's confidence</th><th></th></tr>${rows}</table></div>`:'<p class="muted">Nothing in this wave.</p>'}</div>`};
+    ${L.length?`<div style="overflow-x:auto"><table class="bftab"><tr><th>Initiative</th><th>Provides (type, domain)</th><th>Consumes</th><th>Match strength</th><th></th></tr>${rows}</table></div>`:'<p class="muted">Nothing in this wave.</p>'}</div>`};
   const groups={};active().forEach(p=>{(groups[p.cap]=groups[p.cap]||[]).push(p)});
   const cl=Object.entries(groups).filter(([k,v])=>v.length>=2).sort((a,b)=>b[1].length-a[1].length);
   const clusters=cl.length?`<div class="block" style="margin-top:16px"><h2>Shared-capability clusters</h2><p class="sub">Several initiatives of the same type should share one catalogue entry. Confirming the proposals above resolves each cluster this way.</p>${cl.map(([k,v])=>{const own=CAPS.find(c=>c.cat===k&&c.src&&c.src.startsWith('AI-'));return `<div class="txcard"><b>${esc(k)}</b> ${domTag((TYPE_INFO[k]||{}).dom)} <span class="muted">· ${v.length} initiatives</span><div style="margin:6px 0">${v.map(chipBtn).join(' ')}</div><p class="muted" style="font-size:12.5px">Proposed: one entry${own?' ('+own.id+', source '+own.src+')':''}; the others consume it unless they add something reusable. The board decides where this is contested.</p></div>`}).join('')}</div>`:'';
   return `${header('Capability backfill','Tag every initiative already in the register with what it provides and consumes, so the catalogue starts from real work.')}
-  <div class="block"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>${done} of ${A.length} initiatives tagged</h2><p class="sub" style="margin-bottom:0">Claude proposes; the delivery owner confirms. Nothing is tagged without a human confirmation.</p></div><button class="btn primary" type="button" data-a="bfall" ${hi?'':'disabled'}>Confirm all high-confidence (${hi})</button></div>
+  <div class="block"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>${done} of ${A.length} initiatives tagged</h2><p class="sub" style="margin-bottom:0">The scan proposes; the delivery owner confirms. Nothing is tagged without a human confirmation.</p></div><button class="btn primary" type="button" data-a="bfall" ${hi?'':'disabled'}>Confirm all high-confidence (${hi})</button></div>
   <div class="wbar" style="margin-top:12px"><i style="width:${A.length?done/A.length*100:0}%"></i></div>
   <p class="muted" style="margin-top:10px;font-size:12.5px">Rules: confirm live work first; an untagged initiative cannot clear its next gate; new submissions are tagged at intake, so this list only shrinks.</p></div>
   ${waves.map(wave).join('')}
@@ -1361,7 +1426,7 @@ function domainCoverage(){
   const nn=D.none.ids.length;
   return `<div class="block" style="margin-top:16px"><h2>Domain coverage</h2><p class="sub">${D.confirmed} of ${D.total} initiatives have a confirmed primary domain; ${D.proposed} are proposed${nn?'; '+nn+' have none':''}. Total counts the primary domain only, so it adds up to the active total. Provides and consumes count initiatives that touch a domain, so they can add up to more.</p>
   <div style="overflow-x:auto"><table class="bftab"><tr><th>Domain</th><th>Confirmed</th><th>Proposed</th><th>Total (primary)</th><th>Tagged (any role)</th><th>Provides</th><th>Consumes</th><th>Live</th><th>In flight</th></tr>${body}${nn?`<tr><td>Not mapped</td><td>0</td><td>0</td><td><b><button class="link" type="button" data-a="filter" data-k="dom" data-v="__none">${nn}</button></b></td><td></td><td></td><td></td><td></td><td></td></tr>`:''}</table></div>
-  <p class="muted" style="margin-top:8px;font-size:12.5px">Domain follows the capability type. Proposed means Claude's inference from the type or the backfill proposal; Confirmed means a delivery owner has confirmed the tags.</p></div>`;
+  <p class="muted" style="margin-top:8px;font-size:12.5px">Domain follows the capability type. Proposed means inferred from the type or the backfill proposal; Confirmed means a delivery owner has confirmed the tags.</p></div>`;
 }
 const domCell=p=>{const m=domainsOf(p);return m.primary?domTag(m.primary)+'<div class="id">'+m.status+'</div>':'<span class="muted">Not mapped</span>'};
 /* ---------- tiered overlap check: structure first, wording second ---------- */
@@ -1593,7 +1658,7 @@ function domQuery(t){
     const r=D.rows.find(x=>x.name===hit.name);const n=r.confirmed+r.proposed;
     const items=r.ids.map(byId);
     const body=n?`<p><b>${n} initiative${n===1?'':'s'} map${n===1?'s':''} to ${esc(hit.name)}</b> as their primary domain: ${r.confirmed} confirmed and ${r.proposed} proposed. ${r.provides} provide a capability here and ${r.consumes} consume one. ${r.live} are live and ${r.flight} in flight.</p>`:`<p><b>No initiatives map to ${esc(hit.name)} yet.</b> Nothing here is a data error; it is a coverage gap. Catalogue entries: ${liveCaps().filter(c=>c.dom===hit.name).length}.</p>`;
-    return {items,body:body+`<p class="muted" style="font-size:12.5px">Proposed counts are Claude's inference until delivery owners confirm tags.</p>`};
+    return {items,body:body+`<p class="muted" style="font-size:12.5px">Proposed counts are inferred until delivery owners confirm tags.</p>`};
   }
   if(/domain|coverage|unmapped|not mapped|map/.test(t)){
     const parts=D.rows.map(r=>r.name+' '+(r.confirmed+r.proposed)).join(', ');
@@ -1604,18 +1669,23 @@ function domQuery(t){
 
 /* ---------- domain suggestion and shared scan rendering ---------- */
 function suggestDomain(text){
-  const sc={};
-  Object.keys(TYPE_INFO).forEach(t=>{
-    const i=TYPE_INFO[t];let s=sim(text,t+' '+i.in+' '+i.out,false);
-    liveCaps().filter(c=>c.cat===t).forEach(c=>{s=Math.max(s,sim(text,c.name+' '+c.desc,false))});
-    sc[t]=s;
+  /* Taken from the stored entries: the closest initiative or catalogue entry supplies its own type and domain. */
+  const recs=[];
+  active().forEach(p=>{
+    const type=((p.prov||[])[0]||{}).type||p.cap||'';if(!type)return;
+    const m=domainsOf(p);
+    recs.push({id:p.id,name:p.name,kind:'initiative',type,dom:m.primary||domOfType(type)||'',score:sim(text,p.name+' '+p.problem+' '+p.outcome,false)});
   });
-  const votes={};
-  active().forEach(p=>{const s=sim(text,p.name+' '+p.problem+' '+p.outcome,false);if(s>=32&&sc[p.cap]!==undefined){sc[p.cap]=Math.max(sc[p.cap],Math.min(94,s+8));votes[p.cap]=(votes[p.cap]||0)+1}});
-  const best=Object.entries(sc).sort((a,b)=>b[1]-a[1])[0];
-  if(!best||best[1]<30)return {type:'',dom:'',conf:'None',score:best?best[1]:0,why:'No existing type is close. This may be a new type or a coverage gap.'};
-  const conf=best[1]>=55?'High':best[1]>=40?'Medium':'Low';
-  return {type:best[0],dom:domOfType(best[0]),conf,score:best[1],why:'Closest to '+best[0]+(votes[best[0]]?' ('+votes[best[0]]+' existing initiative'+(votes[best[0]]===1?'':'s')+' with similar wording)':'')+'.'};
+  liveCaps().forEach(c=>{
+    if(!c.cat)return;
+    recs.push({id:c.id,name:c.name,kind:'catalogue entry',type:c.cat,dom:c.dom||domOfType(c.cat)||'',score:sim(text,c.name+' '+c.desc,false)});
+  });
+  recs.sort((a,b)=>b.score-a.score);
+  const best=recs[0];
+  if(!best||best.score<30)return {type:'',dom:'',conf:'None',score:best?best.score:0,from:null,why:'No stored initiative or catalogue entry is close enough. Choose the type yourself, or leave it for the board to classify.'};
+  const same=recs.filter(r=>r.type===best.type&&r.score>=32&&r.kind==='initiative').length;
+  const conf=best.score>=55?'High':best.score>=40?'Medium':'Low';
+  return {type:best.type,dom:best.dom,conf,score:best.score,from:{id:best.id,name:best.name,kind:best.kind},why:'Taken from '+best.id+' '+best.name+' ('+best.kind+', type '+best.type+(best.dom?', domain '+best.dom:'')+')'+(same>1?'. '+same+' stored initiatives with similar wording use this type':'')+'.'};
 }
 function scanSummary(o){
   return {at:TODAY,scanned:active().length,entries:liveCaps().length,domains:o.domains.slice(),same:o.same.slice(0,3).map(x=>x.id+' ('+x.score+'%)'),peers:o.peers.length,adjacent:o.adjacent.length,gaps:o.gaps.slice(),registry:(o.registry||[]).length,items:REG.tools.length+REG.servers.length};
@@ -1627,8 +1697,8 @@ function overlapHtml(o,sg,chosen){
   const sec=(t,L)=>L.length?`<p style="font-weight:500;margin:10px 0 2px">${t}</p>${L.map(row).join('')}`:'';
   const dp=o.domainPeers.map(x=>`<div class="muted" style="font-size:12.5px">${domTag(x.name)} ${x.total} initiative${x.total===1?'':'s'} (${x.confirmed} confirmed), ${x.entries} catalogue entr${x.entries===1?'y':'ies'}</div>`).join('');
   let sug='';
-  if(sg&&sg.type&&(!chosen||chosen!==sg.type))sug=`<div class="sugg"><span class="pill ai">Claude</span> Suggested domain ${domTag(sg.dom)} · type <b>${esc(sg.type)}</b> <span class="muted">(${esc(sg.conf)} confidence)</span>${sg.why?`<div class="muted" style="font-size:12.5px;margin-top:2px">${esc(sg.why)}</div>`:''}${chosen!==undefined?`<div style="margin-top:6px"><button class="btn sm" type="button" data-a="usesuggest" data-t="${esc(sg.type)}">Use this type</button></div>`:''}</div>`;
-  else if(sg&&!sg.type)sug=`<div class="sugg"><span class="pill ai">Claude</span> <span class="muted">${esc(sg.why)}</span></div>`;
+  if(sg&&sg.type&&(!chosen||chosen!==sg.type))sug=`<div class="sugg"><span class="pill ai">From stored entries</span> Suggested domain ${domTag(sg.dom)} · type <b>${esc(sg.type)}</b> <span class="muted">(${esc(sg.conf)} match)</span>${sg.why?`<div class="muted" style="font-size:12.5px;margin-top:2px">${esc(sg.why)}</div>`:''}${chosen!==undefined?`<div style="margin-top:6px"><button class="btn sm" type="button" data-a="usesuggest" data-t="${esc(sg.type)}">Use this type</button></div>`:''}</div>`;
+  else if(sg&&!sg.type)sug=`<div class="sugg"><span class="pill ai">From stored entries</span> <span class="muted">${esc(sg.why)}</span></div>`;
   return sug+dp+sec('Same domain and type: likely duplicate',o.same)+sec('Shares a consumed capability: coordinate',o.peers)+sec('Same domain, different type: adjacent',o.adjacent)+sec('Similar wording elsewhere',o.wording)+sec('Tool Registry: reuse or extend',o.registry||[])+sec('Catalogue entries of this type',o.caps)+`<div class="rec">${recFromOverlap(o)}</div>`;
 }
 /* ---------- catalog: every initiative, capability and tool in one place, grouped by pipeline domain ---------- */
@@ -1724,7 +1794,7 @@ function catalogView(){
 function checkHtml(){
   const d=S.draft;
   const long=(d.name+' '+d.problem).trim().length>=24;
-  if(!long&&!d.sel&&!kwTerms([d.kw,d.name,d.problem].join(' ')).length)return `<p class="empty">Type a few keywords, or describe the problem in a sentence or two. Existing initiatives that match appear here, and Claude suggests a domain and type.</p>`;
+  if(!long&&!d.sel&&!kwTerms([d.kw,d.name,d.problem].join(' ')).length)return `<p class="empty">Type a few keywords, or describe the problem in a sentence or two. Existing initiatives that match appear here, and the domain and type are taken from the closest stored entry.</p>`;
   if(!long)return kwResultsHtml(d,null,null);
   const c=draftCandidate(d);
   const txt=d.name+' '+d.problem+' '+d.outcome;
@@ -2563,7 +2633,7 @@ function homeRows(){
     const bo=buildersOn(p),ex=bo.filter(x=>originOf(x)==='extend'),re=bo.filter(x=>originOf(x)==='reuse');
     const rel=[p.related.length?'Related: '+p.related.map(link).join(', '):'',dep.length?'Depends on: '+dep.map(link).join(', '):'',ex.length?'Extended by: '+ex.map(x=>link(x.id)).join(', '):'',re.length?'Reused by: '+re.map(x=>link(x.id)).join(', '):'',other>0?other+' other dependenc'+(other===1?'y':'ies'):''].filter(Boolean);
     const og=originOf(p),ref=og!=='new'&&p.reuse&&p.reuse.ref?`<div class="id" style="margin-top:4px">of ${link(p.reuse.ref)}</div>`:'';
-    return `<tr class="r" tabindex="0" data-a="open" data-id="${esc(p.id)}"><td><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></td><td><span class="pill ${og==='reuse'?'ok':og==='extend'?'ai':'mute'}">${og==='reuse'?'Reuse':og==='extend'?'Extend':'New'}</span>${ref}</td><td class="wide">${esc(hShort(p.problem))}</td><td>${esc(p.init)}<div class="id">Business owner: ${esc(p.biz)}</div></td><td>${esc(p.plat||'To be confirmed')}</td><td>${pill(p.status)}<div class="id" style="margin-top:4px">${esc(STAGES[p.stage]||'')}</div>${ov?`<div style="margin-top:4px"><span class="flag sim">${ov} possible overlap${ov===1?'':'s'}</span></div>`:''}</td><td>${rel.length?rel.map(x=>`<div style="font-size:12.5px">${x}</div>`).join(''):'<span class="muted">None</span>'}</td></tr>`;
+    return `<tr class="r" tabindex="0" data-a="open" data-id="${esc(p.id)}"><td><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></td><td><span class="pill ${og==='reuse'?'ok':og==='extend'?'ai':'mute'}">${og==='reuse'?'Reuse':og==='extend'?'Extend':'New'}</span>${ref}</td><td class="wide">${esc(hShort(p.problem))}</td><td>${esc(p.init)}<div class="id">Business owner: ${esc(p.biz)}</div></td><td>${esc(p.plat||'To be confirmed')}</td><td>${pill(p.status)}<div class="id" style="margin-top:4px">${esc(STAGES[p.stage]||'')}</div>${p.status==='Awaiting review'?`<div class="id">Waiting on ${esc((trackOwnerOf(p.track)||{}).name||'the board')}</div>`:''}${(p.support||[]).length?`<div class="id">${supOf(p).length} support${conOf(p).length?' · '+conOf(p).length+' concern'+(conOf(p).length===1?'':'s'):''}</div>`:''}${ov?`<div style="margin-top:4px"><span class="flag sim">${ov} possible overlap${ov===1?'':'s'}</span></div>`:''}</td><td>${rel.length?rel.map(x=>`<div style="font-size:12.5px">${x}</div>`).join(''):'<span class="muted">None</span>'}</td></tr>`;
   }).join('');
 }
 function homeView(){
@@ -2752,7 +2822,7 @@ function toolForm(){
    <div id="tfreuse">${tfReuseHtml()}</div>
    ${err?'<p style="color:var(--bad);margin-top:8px">Complete the highlighted details to register.</p>':''}
    <div class="actrow" style="margin-top:14px"><button class="btn primary" type="button" data-a="tfsave">Register tool</button><button class="btn" type="button" data-a="tfcancel">Cancel</button></div></div>
-   <div class="block checkpanel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Similarity check <span class="pill ai">Claude</span></h2><div id="tfscan">${tfScanHtml()}</div></div></div></div>`;
+   <div class="block checkpanel"><h2 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Similarity check</h2><div id="tfscan">${tfScanHtml()}</div></div></div></div>`;
 }
 function tfDerived(f){
   if((f.exposedAs||'MCP')!=='MCP')return '';
@@ -2935,7 +3005,7 @@ function agentView(){
   const health=hl?`<div class="block" style="margin-top:16px"><h2>System health ${hpill}</h2><p class="sub">The same check an uptime monitor uses at /healthz.</p>${(hl.problems||[]).map(x=>`<p><span class="pill bad">Problem</span> ${esc(x)}</p>`).join('')}${(hl.warnings||[]).map(x=>`<p><span class="pill warn">Warning</span> ${esc(x)}</p>`).join('')}<p class="muted" style="font-size:12.5px">Storage: ${esc(hl.storage)} · Agent last ran ${hl.agentAgeMin} min ago · Last backup: ${hl.lastBackupAt?esc(hl.lastBackupAt.slice(0,16).replace('T',' '))+' UTC ('+hl.backupAgeH+' h ago)':'none yet'} · Failed saves since start: ${hl.saveFailures}</p></div>`:'';
   return `${header('Agent activity','What the agent found and what it did with new submissions. It recommends; people decide.')}
   ${health}
-  <div class="dsums" style="margin-top:16px">${tile('Last run',m.lastRun?esc(m.lastRun):'Never',(m.runs||0)+' run'+(m.runs===1?'':'s')+' so far')}${tile('Open findings',open.length,sevCount(open,'high')+' high, '+sevCount(open,'warn')+' to review')}${tile('Acknowledged',ack.length,done.length+' resolved on their own')}${tile('Auto-approve clean submissions',m.auto?'On':'Off',m.llm?'Claude summaries on':'Claude summaries off')}</div>
+  <div class="dsums" style="margin-top:16px">${tile('Last run',m.lastRun?esc(m.lastRun):'Never',(m.runs||0)+' run'+(m.runs===1?'':'s')+' so far')}${tile('Open findings',open.length,sevCount(open,'high')+' high, '+sevCount(open,'warn')+' to review')}${tile('Acknowledged',ack.length,done.length+' resolved on their own')}${tile('Auto-approve clean submissions',m.auto?'On':'Off',m.llm?'AI summaries on':'AI summaries off')}</div>
   <div class="block" style="margin-top:16px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><h2>Open findings</h2><button class="btn primary" type="button" data-a="agentrun">Run the agent now</button></div><p class="sub">The agent runs every few minutes and whenever something is submitted. A finding closes by itself when the cause is fixed.</p>${body||'<p class="muted">Nothing open. The agent has found nothing to flag.</p>'}</div>
   <div class="block" style="margin-top:16px"><h2>Recent submissions handled</h2><p class="sub">For each new submission the agent re-runs the scan against current data, checks the domain, and recommends an action.</p>${recent.length?`<table class="bftab"><tr><th>Initiative</th><th>Handled</th><th>Recommendation</th><th>Reason</th></tr>${recent.map(p=>`<tr><td>${chipBtn(p)}</td><td>${fd(p.agent.at)}</td><td><b>${esc(p.agent.recommendation)}</b></td><td class="muted">${esc(p.agent.reason)}</td></tr>`).join('')}</table>`:'<p class="muted">No submissions handled yet.</p>'}</div>`;
 }
@@ -2948,8 +3018,14 @@ function accessBar(){
   return '<div class="muted" style="font-size:12.5px;margin-bottom:8px">Signed in as <b>'+esc(ME.name)+'</b> ('+(ME.hubRole||(ME.role==='admin'?'Admin':lst))+') · <button class="link" type="button" data-a="acout">Sign out</button></div>';
 }
 S.ac={users:[],audit:[],key:null,loaded:false,review:null,auditCheck:null,requests:[]};
-function accessLoad(){fetch('/api/admin/users').then(r=>r.ok?r.json():{users:[],audit:[]}).then(j=>{S.ac.users=j.users||[];S.ac.audit=j.audit||[];S.ac.review=j.review||null;S.ac.auditCheck=j.auditCheck||null;S.ac.requests=j.requests||[];S.ac.int=j.integrations||null;S.ac.outbox=j.outbox||[];S.ac.sso=j.sso||null;S.ac.loaded=true;if(S.view==='access'||!S.ac.navDone){S.ac.navDone=true;render()}}).catch(()=>{})}
+function accessLoad(){fetch('/api/admin/users').then(r=>r.ok?r.json():{users:[],audit:[]}).then(j=>{S.ac.users=j.users||[];S.ac.audit=j.audit||[];S.ac.review=j.review||null;S.ac.auditCheck=j.auditCheck||null;S.ac.requests=j.requests||[];S.ac.int=j.integrations||null;S.ac.owners=j.trackOwners||{};S.ac.outbox=j.outbox||[];S.ac.sso=j.sso||null;S.ac.loaded=true;if(S.view==='access'||!S.ac.navDone){S.ac.navDone=true;render()}}).catch(()=>{})}
 function acPost(url,body){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.error||'failed');return j}))}
+function ownersBlock(){
+  const O=(S.ac&&S.ac.owners)||{};
+  const row=(t,i)=>{const o=O[t]||{};const f=(k,ph,ty)=>`<td><input id="to_${i}_${k}" type="${ty||'text'}" value="${esc(o[{n:'name',e:'email',d:'deputyName',x:'deputyEmail'}[k]]||'')}" placeholder="${ph}" style="width:100%;min-width:130px"></td>`;return `<tr><td><b>${esc(t)}</b></td>${f('n','Owner name')}${f('e','owner@company.com','email')}${f('d','Deputy name (optional)')}${f('x','deputy@company.com','email')}</tr>`};
+  const set=Object.keys(O).length;
+  return `<div class="block" style="margin-top:16px"><h2>Track owners</h2><p class="sub">The owner of a product track approves new initiatives in it, and the board takes duplicates and work that spans tracks. The email must match the person's Okta email. ${set?set+' of '+TRACKS.length+' tracks have an owner.':'No owners are set yet, so the board decides everything.'}</p><div style="overflow-x:auto"><table class="bftab"><tr><th>Track</th><th>Owner</th><th>Owner email</th><th>Deputy</th><th>Deputy email</th></tr>${TRACKS.map(row).join('')}</table></div><div style="margin-top:10px"><button class="btn primary" type="button" data-a="ownerssave">Save track owners</button></div></div>`;
+}
 function intBlock(){
   const I=S.ac.int;if(!I)return '';
   const st=on=>on?'<span class="pill ok">Connected</span>':'<span class="pill mute">Not connected: recording only</span>';
@@ -2987,7 +3063,7 @@ function accessView(){
   return `${header('Access','You are the admin. Anyone can view without signing in. Add, Edit and Delete work only for people you give a key and permissions to.')}
   ${key}
   ${ssoBlock()}
-  ${intBlock()}
+  ${ownersBlock()}${intBlock()}
   <div class="block"><h2>Features</h2><p class="sub">Switch parts of the dashboard on or off for everyone.</p>${featSwitch()}</div>
   ${sessBlock()}
   ${reqBlock()}
@@ -3095,9 +3171,9 @@ function kpiView(){
   const counts={total:d.total,new:d.newL.length,risk:d.risk.length,dup:d.dupP.length,reuse:d.reuseF.length,shared:d.shared.length};
   const meta={
    total:['Total initiatives','How the portfolio is spread across product tracks, departments and lifecycle stages.'],
-   new:['New in the last 30 days','What has come in recently, when, and what Claude found on each request.'],
+   new:['New in the last 30 days','What has come in recently, when, and what the scan found on each request.'],
    risk:['At risk and dependencies','What is late or blocked, what each one is waiting on, and who else is affected.'],
-   dup:['Potential duplicates','Initiatives that overlap, grouped into clusters. Claude compares them; the board decides.'],
+   dup:['Potential duplicates','Initiatives that overlap, grouped into clusters. The Hub compares them; the board decides.'],
    reuse:['Reuse opportunities','Existing capabilities that open requests could build on instead of starting again.'],
    shared:['Shared across tracks','Where each AI capability is live, in pilot or planned across product tracks.']}[k];
   const body={total:vTotal,new:vNew,risk:vRisk,dup:vDup,reuse:vReuse,shared:vShared}[k]();
@@ -3131,7 +3207,7 @@ function vNew(){
   const cards=L.slice().reverse().map(p=>`<div class="rowitem" style="grid-template-columns:1fr auto"><div><button class="link" type="button" data-a="open" data-id="${p.id}"><span class="t">${esc(p.name)}</span></button><div class="d" style="margin-top:2px">${p.id} · ${esc(p.init)}, ${esc(p.dept)} · ${esc(p.track)} · submitted ${fd(p.sub)}</div><div style="margin-top:6px">${flagTags(p)||'<span class="muted">No overlaps found</span>'}</div></div><div style="text-align:right">${pill(p.status)}<div class="id muted" style="margin-top:4px;font-size:12.5px">${esc(STAGES[p.stage])}</div><div style="margin-top:4px"><span class="pill ${ovCls(ovStatus(p))}">${ovStatus(p)}</span></div></div></div>`).join('');
   return `<div class="block"><h2>Submissions over the last 30 days</h2><p class="sub">${L.length} new initiatives. ${flagged} of them overlap with existing work. Dot colour: red is a likely duplicate, amber is similar, blue has no overlap.</p>
     <div class="tline"><div class="axis"></div>${evs}${ticks}</div></div>
-   <div class="grid g2"><div class="block"><h2>Each new request</h2><p class="sub">Newest first, with what Claude found.</p><div class="rowlist">${cards}</div></div>
+   <div class="grid g2"><div class="block"><h2>Each new request</h2><p class="sub">Newest first, with what the scan found.</p><div class="rowlist">${cards}</div></div>
    <div class="block"><h2>Where the demand comes from</h2><p class="sub">By department</p><div class="bars">${bars(byDept)}</div><h2 style="margin-top:22px;font-size:18px">By product track</h2><p class="sub">&nbsp;</p><div class="bars">${bars(byTrack)}</div>
    <div class="rec" style="margin-top:16px">${L.filter(p=>p.stage===0).length} requests are still waiting for a first review. <button class="link" type="button" data-a="go" data-v="queue">Open the review queue</button></div></div></div>`;
 }
@@ -3180,7 +3256,7 @@ function vDup(){
     const cards=cl.pairs.map(pr=>`<div class="pair"><div class="pring">${ring(pr.score)}<span class="pill ${pr.t==='dup'?'bad':'warn'}">${pr.t==='dup'?'Likely duplicate':'Similar'}</span></div>
       <div style="min-width:0"><table class="cmp"><tr><th></th><th><button class="link" type="button" data-a="open" data-id="${pr.a.id}">${pr.a.id}</button> <span class="pill ${ovCls(ovStatus(pr.a))}">New</span></th><th><button class="link" type="button" data-a="open" data-id="${pr.b.id}">${pr.b.id}</button></th></tr>
       ${attr(pr.a,pr.b,'Initiative',x=>esc(x.name))}${attr(pr.a,pr.b,'Owner',x=>esc(x.biz))}${attr(pr.a,pr.b,'Track',x=>esc(x.track))}${attr(pr.a,pr.b,'Platform',x=>esc(x.plat))}${attr(pr.a,pr.b,'Stage',x=>STAGES[x.stage])}${attr(pr.a,pr.b,'2027 deck',x=>x.rev)}</table>
-      <p class="muted" style="margin-top:8px;font-size:13px"><b style="color:var(--ink);font-weight:500">Why Claude flagged it:</b> ${esc(pr.why)}</p></div></div>`).join('');
+      <p class="muted" style="margin-top:8px;font-size:13px"><b style="color:var(--ink);font-weight:500">Why it was flagged:</b> ${esc(pr.why)}</p></div></div>`).join('');
     return `<div class="block" style="margin-bottom:16px"><div class="qhead"><div><h2>${esc(cap(cl.ids))} cluster</h2><div class="qmeta">${cl.ids.length} initiatives across ${tracks.length} product track${tracks.length>1?'s':''}: ${tracks.join(', ')}</div></div><button class="btn primary" type="button" data-a="go" data-v="queue">Decide in review queue</button></div>
      <div class="dupgrid"><div class="netbox">${netSvg(cl)}<div class="legend" style="justify-content:center"><span><i style="border:2px solid var(--brand);background:none;border-radius:50%"></i>Established</span><span><i style="border:2px solid #E0A445;background:none;border-radius:50%"></i>New request</span></div></div><div>${cards}</div></div></div>`}).join('');
   return `${strip}${blocks||'<div class="block"><h2>No open overlaps</h2><p class="sub">New overlaps will appear here as requests come in.</p></div>'}`;
@@ -3311,6 +3387,14 @@ document.addEventListener('click',e=>{
   else if(a==='resetdraft'){S.draft=emptyDraft();S.errs=[];render()}
   else if(a==='submit')submitDraft();
   else if(a==='decide')decide(t.dataset.id,t.dataset.k);
+  else if(a==='ownerssave'){
+    const v=(i,k)=>{const e=$('#to_'+i+'_'+k);return e?e.value.trim():''};const o={};
+    TRACKS.forEach((t,i)=>{const r={name:v(i,'n'),email:v(i,'e'),deputyName:v(i,'d'),deputyEmail:v(i,'x')};if(r.name||r.email||r.deputyName||r.deputyEmail)o[t]=r});
+    acPost('/api/admin/settings',{trackOwners:o}).then(j=>{LIVE.meta.settings=Object.assign({},LIVE.meta.settings,j.settings);S.ac.owners=o;accessLoad();render();toast('Track owners saved.')}).catch(e=>toast(e.message||'Could not save the track owners.'));
+  }
+  else if(a==='supopen'){S.sup={id:t.dataset.id,kind:t.dataset.k};S.supText='';S.supErr=false;render();const f=$('#suptxt');if(f&&f.focus)f.focus()}
+  else if(a==='supcancel'){S.sup=null;S.supText='';S.supErr=false;render()}
+  else if(a==='supsend'){const k=S.sup&&S.sup.kind,c=String(S.supText||'').trim();if(k==='concern'&&c.length<10){S.supErr=true;render();return}sendSupport(t.dataset.id,k,c)}
   else if(a==='chgopen'){S.chg=t.dataset.id;S.chgText='';S.chgErr=false;render();const f=$('#chgtxt');if(f&&f.focus)f.focus()}
   else if(a==='chgcancel'){S.chg='';render()}
   else if(a==='chgsend'){if(String(S.chgText||'').trim().length<10){S.chgErr=true;render();return}const id=t.dataset.id,c=S.chgText.trim();S.chg='';S.chgText='';decide(id,'changes',c)}
@@ -3393,6 +3477,7 @@ document.addEventListener('input',e=>{
   if(t.dataset&&t.dataset.tf!==undefined){if(t.tagName!=='SELECT')tfSet(t);return}
   if(t.dataset&&t.dataset.er!==undefined){if(t.tagName!=='SELECT')editSet(t);return}
   if(t.dataset&&t.dataset.chg){S.chgText=t.value;return}
+  if(t.dataset&&t.dataset.sup){S.supText=t.value;return}
   if(t.id==='hq'){S.f.q=t.value;$('#htbody').innerHTML=homeRows();$('#hcount').textContent=homeList().length+' of '+active().filter(p=>p.status!=='draft').length+' initiatives';return}
   if(t.dataset&&t.dataset.scan){S.scan[t.dataset.scan]=t.value;const r=$('#scanres');if(r)r.innerHTML=scanHtml();return}
   if(t.dataset&&t.dataset.pr!==undefined){if(t.tagName!=='SELECT')provSet(t);return}
