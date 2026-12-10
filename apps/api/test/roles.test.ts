@@ -94,3 +94,23 @@ test('contributor cannot add items that skip the board', () => {
   assert.equal(add('tools', { id: 'T1x', name: 'tool' }), null);
   assert.equal(denied('reviewer', dan, state, patch('CAPS', { id: 'C6', state: 'Published' })), null);
 });
+
+/* ---- resubmitting an initiative the board returned ---- */
+const returned = (): any => ({ id: 'AI-300', name: 'Returned one', init: 'Pat Doe', status: 'Returned', stage: 0, gate: {}, flags: [{ t: 'sim' }], follow: 'Board to review overlaps', reuse: { decision: 'No strong match' }, changes: { comment: 'Please add detail', by: 'Board', at: '2026-12-01' }, problem: 'old' });
+const stateWith = (p: any): any => ({ P: [p], CAPS: [], TAX: [], TYPE_INFO: {}, REG: { tools: [], servers: [], decisions: [] } });
+const patchOf = (p: any): any => ({ base: 1, up: { P: [p] }, del: {}, bases: {} });
+test('the owner of a returned initiative can resubmit it, with the board fields untouched', () => {
+  const cur = returned(), st = stateWith(cur);
+  const next = { ...cur, status: 'Awaiting review', stage: 0, problem: 'new detail', flags: [], follow: 'Board to review submission', reuse: { decision: 'Extend the existing work', ref: 'AI-101' }, changes: undefined };
+  assert.equal(denied('contributor', { name: 'Pat Doe' }, st, patchOf(next)), null);
+});
+test('resubmitting is refused for someone else, or when it also touches board fields', () => {
+  const cur = returned(), st = stateWith(cur), ok = { ...cur, status: 'Awaiting review', stage: 0 };
+  assert.match(String(denied('contributor', { name: 'Someone Else' }, st, patchOf(ok))), /only items you own/);
+  assert.match(String(denied('contributor', { name: 'Pat Doe' }, st, patchOf({ ...ok, gate: { approved: true } }))), /Only a Reviewer/);
+  assert.match(String(denied('contributor', { name: 'Pat Doe' }, st, patchOf({ ...ok, stage: 2 }))), /Only a Reviewer/);
+  assert.match(String(denied('contributor', { name: 'Pat Doe' }, st, patchOf({ ...ok, jira: ['X-1', 0, 0] }))), /Only a Reviewer/);
+  assert.match(String(denied('contributor', { name: 'Pat Doe' }, st, patchOf({ ...ok, status: 'On track' }))), /Only a Reviewer/);
+  const live = { ...returned(), status: 'On track', id: 'AI-301' };
+  assert.match(String(denied('contributor', { name: 'Pat Doe' }, stateWith(live), patchOf({ ...live, status: 'Awaiting review', flags: [] }))), /Only a Reviewer/, 'only a Returned item can be resubmitted');
+});

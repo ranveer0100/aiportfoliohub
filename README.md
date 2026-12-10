@@ -103,7 +103,12 @@ Node 22.18+ (runs the TypeScript sources directly and has built-in SQLite). The 
 | WEB_DIST | apps/web/dist | Folder of the built web app. If absent, the classic dashboard is served at `/` |
 | PORT / DATA_DIR | 8080 / ./data | Listen port, storage folder |
 | COOKIE_SECURE | false | Set true behind HTTPS |
-| WEBHOOK_URL | empty | Teams or Slack webhook. Told about new access requests and agent activity |
+| WEBHOOK_URL | empty | Teams or Slack webhook. Told about new access requests, agent activity and board decisions |
+| JIRA_BASE_URL | empty | Jira Cloud address, for example https://yourcompany.atlassian.net. Empty means Jira is not connected |
+| JIRA_PROJECT | empty | Project key where tickets are created |
+| JIRA_EMAIL | empty | Account email of the Jira API user |
+| JIRA_TOKEN | empty | Jira API token for that account. Keep it out of git |
+| JIRA_ISSUE_TYPE | Epic | Issue type to create |
 | WEBHOOK_FORMAT | text | `teams-card` for a Teams Workflows webhook |
 | PUBLIC_URL | empty | Base address for links in notifications |
 | OKTA_ISSUER, OKTA_CLIENT_ID, OKTA_CLIENT_SECRET | empty | Okta sign-in; see Okta sign-in and roles |
@@ -170,6 +175,25 @@ The Hub runs the Okta login itself (OpenID Connect, authorization code with PKCE
 Ownership: the person who added the item, or a named owner on it (initiative owner, business owner, delivery lead, tool or capability owner) matching their Okta name or email. Contributors cannot change `gate`, `follow`, `stage`, `flags`, `reuse`, `jira` on initiatives, `state` or `mat` on capabilities, or `golden` on servers, cannot move an initiative in or out of the review states, and can only add to decisions and types. Joining a type request, extending a tool and recording adoption stay open to everyone. Delete is Admin only. Initiatives and capabilities cannot be deleted by anyone (existing rule).
 
 Roles are read from Okta groups at sign-in; sessions last 4 hours. A person in none of the groups (when a Contributor group is set) gets no session. `API_TOKEN` stays required as a break-glass admin key and for automation. `PERSONAL_KEYS=false` stops accepting personal keys and points the request-access page to Okta groups. Not tested against a real Okta tenant: the tests use a fake Okta that follows the same protocol.
+
+## Board decisions, Teams and Jira
+
+The Review queue buttons depend on what the submitter asked for:
+
+| Request | Buttons |
+|---|---|
+| New initiative | Approve to discovery, Request changes (and Merge into AI-xx when it is a real duplicate) |
+| Extension | Approve extension of AI-xx, Request changes |
+| Reuse | Approve reuse of AI-xx, Request changes |
+
+- **Link to the parent:** approving a reuse or extension adds the child to the parent. The parent's detail and the Dashboard's Related column then show "Extended by" and "Reused by".
+- **Merge:** the merged initiative's scope and capabilities are kept as a note on the target, and other initiatives that pointed at it are repointed.
+- **Request changes:** the board writes a comment. The submitter sees it as status "Returned", edits the same record and resubmits it (it keeps its id and history). The owner of a Returned initiative may resubmit even as a Contributor.
+- **Who decides:** Reviewers and Admins. Okta Contributors cannot record board decisions.
+- **Teams:** each decision sends a message to `WEBHOOK_URL` (format set by `WEBHOOK_FORMAT`). Until a webhook is set, the message is only recorded.
+- **Jira:** approving creates a Jira issue (default type Epic) in `JIRA_PROJECT` through `JIRA_BASE_URL`, using `JIRA_EMAIL` and `JIRA_TOKEN`. Until those are set, the initiative shows "Jira ticket pending", and nothing is created. After you connect Jira, the Access page has a button that creates tickets for approved initiatives that are waiting.
+- **Access page, Integrations:** shows what is connected and the last 20 messages and Jira calls with their state (Recorded only, Sent, Failed).
+- **Not verified:** the Teams message and the Jira call have only been tested against local stand-in servers, not a real Teams channel or Jira site. Check the first real run in the Integrations list.
 
 ## Input checks and security notes
 

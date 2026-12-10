@@ -57,3 +57,10 @@ The server must be able to reach the Okta issuer address over HTTPS. Not run aga
 - Encryption at rest on the server disk (EBS encryption or equivalent). Set `BACKUP_PASSPHRASE` for off-host backups and store it somewhere other than the host.
 - Okta: assign the app only to the Hub groups, and require MFA in the Okta sign-on policy.
 - After go-live, rehearse "Sign everyone out" on the Access page once.
+
+## Teams and Jira (optional, add when ready)
+
+Board decisions work without either. Until connected, the Hub only records them (Access page, Integrations).
+- **Teams:** set `WEBHOOK_URL` (and `WEBHOOK_FORMAT=teams-card` for a Teams Workflows webhook), then restart.
+- **Jira:** set `JIRA_BASE_URL`, `JIRA_PROJECT`, `JIRA_EMAIL` and `JIRA_TOKEN` in `deploy/.env`, then restart. On the Access page, use "Create Jira tickets for N approved initiatives" for ones approved earlier.
+- Neither has been tested against a real Teams channel or Jira site. Approve one test initiative first and check the Integrations list shows Sent.

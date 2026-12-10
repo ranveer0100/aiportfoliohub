@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { Engine } from './engine.ts';
 import { similar } from './similar.ts';
 import { searchAll, describeInitiative } from './search.ts';
+import { cleanDecision, decisionText, createJiraIssue, record as recordOutbox, integrationStatus, teamsConnected, jiraConnected } from './integrations.ts';
 import * as sso from './sso.ts';
 import { unsafe } from './sanitize.ts';
 import { roleFromGroups, permsFor, denied, stampOwner, ROLE_LABEL } from './roles.ts';
@@ -108,10 +109,11 @@ const noCb = (k: string, v: unknown) => (k === '_cb' ? undefined : v);
 const viewState = () => JSON.parse(JSON.stringify(data.state, noCb));
 function bundle() { return { rev: data.rev, state: viewState(), meta: meta(), findings: data.agent.findings }; }
 
-async function sendWebhook(text: string) {
-  if (!cfg.WEBHOOK_URL) return;
-  try { await fetch(cfg.WEBHOOK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(webhookBody(text, cfg.WEBHOOK_FORMAT)), signal: AbortSignal.timeout(8000) }); }
-  catch (e: any) { log({ msg: 'webhook failed', err: String(e.message || e) }); }
+/** True when Teams accepted the message, false when it failed or Teams is not connected. */
+async function sendWebhook(text: string): Promise<boolean> {
+  if (!cfg.WEBHOOK_URL) return false;
+  try { const r = await fetch(cfg.WEBHOOK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(webhookBody(text, cfg.WEBHOOK_FORMAT)), signal: AbortSignal.timeout(8000) }); return r.ok; }
+  catch (e: any) { log({ msg: 'webhook failed', err: String(e.message || e) }); return false; }
 }
 const requestLimited = makeLimiter(5);
 const similarLimited = makeLimiter(30, 60 * 1000), patchLimited = makeLimiter(120, 60 * 1000);
@@ -268,7 +270,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/me') return send(res, 200, { role: me.role, name: me.name, perms: me.perms, hubRole: me.hubRole ? ROLE_LABEL[me.hubRole] : '', ssoLogin: ssoOn });
     if (p.startsWith('/api/admin/')) {
       if (me.role !== 'admin') return send(res, me.role === 'viewer' ? 401 : 403, { error: 'admin only' });
-      if (p === '/api/admin/users' && req.method === 'GET') return send(res, 200, { users: data.users.map(pubUser), audit: data.audit.slice(-100).reverse(), review: reviewStatus(data, today()), auditCheck: verifyAudit(data), requests: (data.accessRequests || []).slice().reverse().slice(0, 100), sso: { enabled: ssoOn, personalKeys: cfg.PERSONAL_KEYS, redirectUri: ssoOn ? sso.redirectUri(cfg) : '', groups: { admin: cfg.OKTA_GROUP_ADMIN, reviewer: cfg.OKTA_GROUP_REVIEWER, contributor: cfg.OKTA_GROUP_CONTRIBUTOR || '(everyone who signs in)' } } });
+      if (p === '/api/admin/users' && req.method === 'GET') return send(res, 200, { users: data.users.map(pubUser), audit: data.audit.slice(-100).reverse(), review: reviewStatus(data, today()), auditCheck: verifyAudit(data), requests: (data.accessRequests || []).slice().reverse().slice(0, 100), integrations: integrationStatus(cfg), outbox: (data.notifications || []).slice().reverse().slice(0, 20), sso: { enabled: ssoOn, personalKeys: cfg.PERSONAL_KEYS, redirectUri: ssoOn ? sso.redirectUri(cfg) : '', groups: { admin: cfg.OKTA_GROUP_ADMIN, reviewer: cfg.OKTA_GROUP_REVIEWER, contributor: cfg.OKTA_GROUP_CONTRIBUTOR || '(everyone who signs in)' } } });
       if (p === '/api/admin/audit.csv' && req.method === 'GET') return send(res, 200, auditCsv(data), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="hub-activity-' + today() + '.csv"' });
       if (req.method === 'POST') {
         let b: any; try { b = JSON.parse(await readBody(req, 10000)); } catch (e) { return send(res, 400, { error: 'bad body' }); }
@@ -342,6 +344,29 @@ const server = http.createServer(async (req, res) => {
         list.push(r); audit(r.name + ' (unverified)', 'Requested access: ' + permList(r.perms) + ' for ' + r.team, [r.id]); await persist();
         sendWebhook('AI Portfolio Hub: access request ' + r.id + ' from ' + r.name + ' (' + r.team + '), wants ' + permList(r.perms) + '. Reason: ' + r.reason + '. Review it on the Access page' + (cfg.PUBLIC_URL ? ': ' + cfg.PUBLIC_URL.replace(/\/$/, '') + '/legacy#access' : '.'));
         return send(res, 200, { id: r.id, message: 'Request ' + r.id + ' sent. The admin will contact you with a key if it is approved.' });
+      }
+      if (p === '/api/integrations/decision') {
+        if (me.role === 'viewer' || !me.perms.edit || me.hubRole === 'contributor') return send(res, me.role === 'viewer' ? 403 : 403, { error: 'permission', message: 'Only a Reviewer or an admin can record board decisions.' });
+        if (patchLimited('int:' + (me.email || me.name || clientIp(req, cfg.TRUST_PROXY)))) return send(res, 429, { error: 'Too many requests. Wait a moment.' });
+        let b: any; try { b = JSON.parse(await readBody(req, 4000)); } catch (e: any) { return send(res, e.code === 413 ? 413 : 400, { error: 'bad body' }); }
+        const d = cleanDecision(b, me.name || ''); if ('error' in d) return send(res, 400, { error: d.error });
+        const out: any = {};
+        if (d.decision !== 'jira') {
+          const text = decisionText(d, cfg.PUBLIC_URL), ok = await sendWebhook(text);
+          const state = !teamsConnected(cfg) ? 'not connected' : ok ? 'sent' : 'failed';
+          recordOutbox(data, { at: new Date().toISOString(), channel: 'teams', kind: d.decision, ref: d.id, text, state });
+          out.teams = { state };
+        }
+        if (['approve', 'reuse', 'extend', 'keep', 'jira'].includes(d.decision) && !(b && b.hasJira)) {
+          const text = 'Create a Jira ' + (cfg.JIRA_ISSUE_TYPE || 'Epic') + ' for ' + d.id + ' ' + d.name;
+          if (!jiraConnected(cfg)) { recordOutbox(data, { at: new Date().toISOString(), channel: 'jira', kind: d.decision, ref: d.id, text, state: 'not connected' }); out.jira = { state: 'not connected' }; }
+          else {
+            try { const j = await createJiraIssue(cfg, d); recordOutbox(data, { at: new Date().toISOString(), channel: 'jira', kind: d.decision, ref: d.id, text, state: 'sent', detail: j.key }); out.jira = { state: 'sent', key: j.key, url: j.url }; }
+            catch (e: any) { recordOutbox(data, { at: new Date().toISOString(), channel: 'jira', kind: d.decision, ref: d.id, text, state: 'failed', detail: String(e.message || e).slice(0, 120) }); out.jira = { state: 'failed' }; }
+          }
+        }
+        audit(actor(me), 'Board decision ' + d.decision + ' on ' + d.id, [d.id]); await persist();
+        return send(res, 200, out);
       }
       if (p === '/api/search') {
         let b: any; try { b = JSON.parse(await readBody(req, 8 * 1024)); } catch (e: any) { return send(res, e.code === 413 ? 413 : 400, { error: 'bad body' }); }

@@ -394,6 +394,48 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
     ok(cf && /track/.test(cf.title) && /exposed as/i.test(cf.detail) && !/MCP tool/.test(cf.detail), 'common: the agent names tracks and exposures, not just MCP');
   }
 
+  /* ---- board decisions: Teams and Jira work as dummies until connected, and for real when configured ---- */
+  {
+    const http = await import('node:http');
+    const dec = (q, who, b) => fetch(q.base + '/api/integrations/decision', { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { Authorization: 'Bearer ' + who } : {}) }, body: JSON.stringify(b) });
+    /* 1. nothing connected: the flow works and records what it would have sent */
+    const d1 = tmp(); const q = start({ DATA_DIR: d1, API_TOKEN: TOKEN, SEED: 'sample' }); await q.ready;
+    ok((await dec(q, '', { id: 'AI-101', decision: 'approve' })).status === 403, 'a visitor cannot record a board decision');
+    let r1 = await dec(q, TOKEN, { id: 'AI-101', decision: 'nonsense' }); ok(r1.status === 400, 'an unknown decision is refused');
+    r1 = await dec(q, TOKEN, { id: '<b>', decision: 'approve' }); ok(r1.status === 400, 'a bad id is refused');
+    r1 = await dec(q, TOKEN, { id: 'AI-130', decision: 'extend', name: 'Legal router', by: 'Pat Doe', parent: 'AI-101' }); const j1 = await r1.json();
+    ok(r1.status === 200 && j1.teams.state === 'not connected' && j1.jira.state === 'not connected', 'with nothing connected a decision is recorded as a dummy for both Teams and Jira');
+    r1 = await dec(q, TOKEN, { id: 'AI-130', decision: 'changes', name: 'Legal router', comment: 'Please add the owner', by: 'Pat Doe' }); const j1b = await r1.json();
+    ok(r1.status === 200 && j1b.teams.state === 'not connected' && !j1b.jira, 'returning an initiative notifies Teams but does not create a ticket');
+    r1 = await dec(q, TOKEN, { id: 'AI-130', decision: 'approve', name: 'Legal router', hasJira: true }); ok(!(await r1.json()).jira, 'no second ticket when the initiative already has one');
+    const au = (await q.call('GET', '/api/admin/users')).json;
+    ok(au.integrations.teams === false && au.integrations.jira === false, 'the Access page data says neither is connected');
+    ok(au.outbox.length >= 4 && au.outbox.every((o) => o.state === 'not connected') && au.outbox.some((o) => /approved to extend/.test(o.text) && /AI-101/.test(o.text)), 'the outbox shows what would have been sent');
+    ok(/Board decision extend on AI-130/.test(JSON.stringify(au.audit)), 'a board decision is in the activity log');
+    const rv = await q.call('POST', '/api/admin/users', { name: 'Viewer Vic', perms: { add: true } }); const vk = rv.json.key;
+    ok((await dec(q, vk, { id: 'AI-130', decision: 'approve' })).status === 403, 'a key without Edit cannot record a board decision');
+    await q.stop();
+    /* 2. connected: Teams gets the message and Jira creates the issue */
+    const teamsGot = [], jiraGot = [];
+    const hook = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { b += c; }); rq.on('end', () => { teamsGot.push(b); rs.end('ok'); }); });
+    const jira = http.createServer((rq, rs) => { let b = ''; rq.on('data', (c) => { b += c; }); rq.on('end', () => { jiraGot.push({ url: rq.url, auth: rq.headers.authorization, body: b }); rs.setHeader('content-type', 'application/json'); if (/FAILME/.test(b)) { rs.statusCode = 401; return rs.end('{}'); } rs.statusCode = 201; rs.end(JSON.stringify({ id: '1', key: 'AI-' + (40 + jiraGot.length) })); }); });
+    await new Promise((r) => hook.listen(0, '127.0.0.1', r)); await new Promise((r) => jira.listen(0, '127.0.0.1', r));
+    const q2 = start({ DATA_DIR: tmp(), API_TOKEN: TOKEN, SEED: 'sample', WEBHOOK_URL: 'http://127.0.0.1:' + hook.address().port, PUBLIC_URL: 'https://hub.test', JIRA_BASE_URL: 'http://127.0.0.1:' + jira.address().port, JIRA_PROJECT: 'AI', JIRA_EMAIL: 'bot@example.com', JIRA_TOKEN: 'secret-token' }); await q2.ready;
+    const r2 = await dec(q2, TOKEN, { id: 'AI-131', decision: 'reuse', name: 'Regional triage', by: 'Sam Lee', parent: 'AI-101' }); const j2 = await r2.json();
+    ok(r2.status === 200 && j2.teams.state === 'sent' && j2.jira.state === 'sent' && /^AI-\d+$/.test(j2.jira.key) && /\/browse\/AI-/.test(j2.jira.url), 'when connected, Teams is told and a Jira issue is created');
+    ok(teamsGot.length === 1 && /AI-131/.test(teamsGot[0]) && /approved to reuse/.test(teamsGot[0]) && /AI-101/.test(teamsGot[0]) && /hub\.test/.test(teamsGot[0]), 'the Teams message names the initiative, the decision and what it reuses');
+    const jr = jiraGot[0]; const jb = JSON.parse(jr.body);
+    ok(jr.url === '/rest/api/3/issue' && jr.auth === 'Basic ' + Buffer.from('bot@example.com:secret-token').toString('base64') && jb.fields.project.key === 'AI' && jb.fields.issuetype.name === 'Epic' && /AI-131 Regional triage/.test(jb.fields.summary), 'the Jira request has the right path, login, project, issue type and summary');
+    const au2 = (await q2.call('GET', '/api/admin/users')).json;
+    ok(au2.integrations.teams === true && au2.integrations.jira === true && au2.integrations.jiraProject === 'AI' && !JSON.stringify(au2).includes('secret-token'), 'the Access page data shows both connected and never exposes the Jira token');
+    ok(au2.outbox.some((o) => o.channel === 'jira' && o.state === 'sent' && /^AI-\d+$/.test(o.detail)), 'the outbox records the created Jira key');
+    const r3 = await dec(q2, TOKEN, { id: 'AI-132', decision: 'approve', name: 'FAILME now', by: 'x' }); const j3 = await r3.json();
+    ok(r3.status === 200 && j3.teams.state === 'sent' && j3.jira.state === 'failed', 'a Jira failure is reported but does not stop the decision or the Teams message');
+    const r4 = await dec(q2, TOKEN, { id: 'AI-131', decision: 'jira', name: 'Regional triage' }); const j4 = await r4.json();
+    ok(r4.status === 200 && !j4.teams && j4.jira.state === 'sent', 'creating a missing ticket later does not send another Teams message');
+    await q2.stop(); hook.close(); jira.close();
+  }
+
   /* ---- access requests: anyone can ask, the admin is told, approval creates a key ---- */
   {
     const got = []; const hook = (await import('node:http')).createServer((rq, rs) => { let b = ''; rq.on('data', (d) => { b += d; }); rq.on('end', () => { got.push(b); rs.end('ok'); }); });

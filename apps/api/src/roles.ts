@@ -72,6 +72,8 @@ export function denied(role: HubRole, who: Who, state: HubState, body: Patch): s
       const open = OPEN_FIELDS[c] || [];
       if (ch.every((f) => open.includes(f))) continue;
       if (!owns(cur, who)) return 'You can edit only items you own. ' + name + ' belongs to someone else; ask its owner or a Reviewer.';
+      // The owner of an initiative the board returned may resubmit it: back to Awaiting review at Intake, with the board's own fields untouched.
+      if (c === 'P' && cur.status === 'Returned' && x.status === 'Awaiting review' && x.stage === 0 && same(cur.gate, x.gate) && same(cur.jira, x.jira) && same(cur.agent, x.agent)) continue;
       const prot = (PROTECTED[c] || []).filter((f) => ch.includes(f));
       if (prot.length) return 'Only a Reviewer can change ' + prot.join(', ') + ' on ' + name + '.';
       if (c === 'P' && ch.includes('status') && !(STATUS_OWNER_SET.has(cur.status) && STATUS_OWNER_SET.has(x.status))) return 'Only a Reviewer can move ' + name + ' in or out of the review states.';

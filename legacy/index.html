@@ -596,7 +596,7 @@ function findMatches(q,cap){
 
 /* ---------- register helpers ---------- */
 function emptyF(){return {q:'',dept:'',track:'',stage:'',status:'',flag:'',cat:'',rev:'',dom:'',origin:''}}
-function emptyDraft(){return {name:'',problem:'',init:'',dept:'',track:'',biz:'',deliv:'',cap:'',prov:[newProv()],cons:[],doms:[],plat:'',tag:'',rev:'',related:'',outcome:'',target:'',reuse:'',reuseWhy:'',kw:'',sel:'',selName:'',selScore:0,selMode:'',selScope:'',selCaps:'',selValue:'',none:false}}
+function emptyDraft(){return {name:'',problem:'',init:'',dept:'',track:'',biz:'',deliv:'',cap:'',prov:[newProv()],cons:[],doms:[],plat:'',tag:'',rev:'',related:'',outcome:'',target:'',reuse:'',reuseWhy:'',kw:'',sel:'',selName:'',selScore:0,selMode:'',selScope:'',selCaps:'',selValue:'',none:false,resubmit:''}}
 const PLATFORMS=['Claude API · AWS Lambda','Claude API · Azure Functions','Azure Document Intelligence · Python','Custom ML · SageMaker','Custom ML · Databricks','Vendor SaaS','Shared retrieval index (AI-107)','Other'];
 const CATEGORIES=['Customer experience','Productivity','Developer productivity','Revenue growth','Cost reduction','Risk and fraud','Legal and compliance','People and culture'];
 function ovStatus(p){
@@ -629,7 +629,7 @@ const GATES={
 6:{by:'Delivery owner',items:['Go-live stable for two weeks','Rollout plan agreed for each product track','Owners confirmed in the target tracks']},
 7:{by:'Governance board',items:['Live in at least two product tracks','Adoption and outcome metrics reported']}
 };
-function ensureJira(p){if(!p.jira)p.jira=[(DEPT_KEY[p.dept]||'AI')+'-'+(600+p.n),0,6]}
+function ensureJira(p){if(!LIVE.on&&!p.jira)p.jira=[(DEPT_KEY[p.dept]||'AI')+'-'+(600+p.n),0,6]}
 function logIt(p,text,who){p.log=p.log||[];p.log.push([text,who||(typeof window!=='undefined'&&window.__USER__)||'Governance board',TODAY]);EVENTS.unshift([TODAY,p.id+': '+text+'.',p.id])}
 function capTrack(p,track,state){
   const ids=[...(p.prov||[]).map(r=>r.capId),...(p.cons||[])].filter(Boolean);
@@ -705,7 +705,7 @@ function actionBlock(p){
 const FEAT={tools:false};
 function applySettings(st){if(st&&typeof st.showTools==='boolean')FEAT.tools=st.showTools}
 function setFeatures(f){if(f&&typeof f.tools==='boolean')FEAT.tools=f.tools}
-const S={view:'home',cat:'browse',follow:'',f:emptyF(),sel:null,pv:'portfolio',kpi:'total',draft:emptyDraft(),errs:[],askOpen:false,askHtml:'',capQ:'',capMat:'',capDom:'',capState:'',dv:'',regTab:'caps',scan:{name:'',text:''}};
+const S={view:'home',cat:'browse',follow:'',chg:'',chgText:'',chgErr:false,f:emptyF(),sel:null,pv:'portfolio',kpi:'total',draft:emptyDraft(),errs:[],askOpen:false,askHtml:'',capQ:'',capMat:'',capDom:'',capState:'',dv:'',regTab:'caps',scan:{name:'',text:''}};
 
 /* ---------- small renderers ---------- */
 const pill=(s)=>`<span class="pill ${statusCls(s)}">${esc(s)}</span>`;
@@ -921,6 +921,7 @@ function intake(){
   const hint=sel?`<p class="muted" style="margin:0 0 10px">Platform, category and domain come from ${esc(d.sel)}. Open <b>More details</b> only if yours differ.</p>`:'';
   const more=`${fieldHtml('deliv','Delivery owner (if known)','text')}${provHtml()}${fieldHtml('plat','Platform / stack','select',PLATFORMS)}${fieldHtml('tag','Category tag','select',CATEGORIES)}${fieldHtml('rev','In the 2027 revenue deck?','select',['Yes','No','Not sure'])}${fieldHtml('related','Related initiatives (IDs, optional)','text')}${fieldHtml('outcome','Expected outcome','textarea')}`;
   return `${header('Submit an AI initiative','Describe your idea. Claude checks it against existing initiatives, then you reuse or extend one, or submit something new.')}
+  ${d.resubmit&&byId(d.resubmit)?`<div class="rec" style="margin-bottom:14px;border-color:var(--warn)"><b>Resubmitting ${esc(d.resubmit)}.</b> The board asked: <i>${esc((byId(d.resubmit).changes||{}).comment||'for changes')}</i> Update what they asked for and submit again. It keeps its ID. <button class="btn sm" type="button" data-a="resetdraft">Cancel</button></div>`:''}
   <div class="block"><div class="muted" style="font-size:12.5px">Step 1 of 2</div><h2>Describe your idea and check what already exists</h2>
    <p class="sub">Type keywords, a name and a sentence about the problem. Matches appear below as you type.</p>
    <div class="form"><div class="field full"><label for="d_kw">Keywords</label><input id="d_kw" data-d="kw" type="text" autocomplete="off" placeholder="For example: ticket triage, invoice extraction" value="${esc(d.kw||'')}"></div>
@@ -969,17 +970,20 @@ function submitDraft(){
   const ov=overlapCheck(draftCandidate(d));const flags=flagsFromOverlap(ov);const scanned=active().length;
   const sm=strongMatch(ov);
   if(!reuseOk(sm,d)){S.errs=['reuse'];render();toast('A close match exists ('+sm.ref+'). Record a reuse decision in the similarity check to submit.');return}
-  const n=Math.max(100,...P.map(p=>p.n))+1;const pid='AI-'+n;
+  const old=d.resubmit&&byId(d.resubmit)&&byId(d.resubmit).status==='Returned'?byId(d.resubmit):null;
+  const n=old?old.n:Math.max(100,...P.map(p=>p.n))+1;const pid=old?old.id:'AI-'+n;
+  if(old){(old.prov||[]).forEach(r=>{const c=r.capId&&capById(r.capId);if(c&&c.state==='Proposed')c.state='Withdrawn'});TAX.forEach(t=>{t.inits=t.inits.filter(x=>x!==old.id);if(t.state==='Open'&&!t.inits.length)t.state='Withdrawn'})}
   const prov=rows.map(r=>{
     const type=rowType(r);const rd=domOfType(type)||r.dom;
     if(r.type===OTHER)requestType(type,rd,pid);
     const capId=r.reusable==='No'?null:mkStub({id:pid,name:d.name,dept:d.dept,outcome:d.outcome},{name:r.name||d.name,type,dom:rd,inp:r.inp,out:r.out,reusable:r.reusable});
     return {type,capId,dom:rd,reusable:r.reusable};
   });
-  const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome||(d.sel?(d.selValue||'').trim():''),roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')').concat(d.sel?[(d.selMode==='Extend'?'Extends ':'Reuses ')+d.selName+' ('+d.sel+')']:[]),flags,log:[],gate:{},plat:d.plat||(par&&par.plat)||'To be confirmed',tag:d.tag||(par?par.tag:''),rev:d.rev==='Yes'?'Yes':'No',related:[...new Set([...(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),...(d.sel?[d.sel]:[])])],follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom),...(par&&!rows.length?(par.domTags||[]):[])].filter(Boolean))],scan:scanSummary(ov),reuse:d.sel?{decision:d.selMode==='Extend'?'Extend the existing work':'Reuse as is',ref:d.sel,name:d.selName,score:+d.selScore||0,kind:'initiative',scope:(d.selScope||'').trim(),capabilities:(d.selCaps||'').trim(),value:(d.selValue||'').trim(),why:selWhy(d),at:TODAY,by:d.init}:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
-  P.unshift(p);EVENTS.unshift([TODAY,p.id+' submitted by '+d.init+'.'+(flags.length?' Claude found '+flags.length+' match'+(flags.length>1?'es':'')+'.':'')+(prov.filter(r=>r.capId).length?' '+prov.filter(r=>r.capId).length+' capability stub'+(prov.filter(r=>r.capId).length>1?'s':'')+' added to the catalogue as Proposed.':''),p.id]);
+  const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome||(d.sel?(d.selValue||'').trim():''),roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')').concat(d.sel?[(d.selMode==='Extend'?'Extends ':'Reuses ')+d.selName+' ('+d.sel+')']:[]),flags,log:old?(old.log||[]).concat([['Resubmitted after changes were requested',d.init,TODAY]]):[],gate:{},plat:d.plat||(par&&par.plat)||'To be confirmed',tag:d.tag||(par?par.tag:''),rev:d.rev==='Yes'?'Yes':'No',related:[...new Set([...(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),...(d.sel?[d.sel]:[])])],follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom),...(par&&!rows.length?(par.domTags||[]):[])].filter(Boolean))],scan:scanSummary(ov),reuse:d.sel?{decision:d.selMode==='Extend'?'Extend the existing work':'Reuse as is',ref:d.sel,name:d.selName,score:+d.selScore||0,kind:'initiative',scope:(d.selScope||'').trim(),capabilities:(d.selCaps||'').trim(),value:(d.selValue||'').trim(),why:selWhy(d),at:TODAY,by:d.init}:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
+  if(old){P[P.indexOf(old)]=p;p.sub=old.sub}else P.unshift(p);
+  EVENTS.unshift([TODAY,p.id+(old?' resubmitted by ':' submitted by ')+d.init+'.'+(flags.length?' Claude found '+flags.length+' match'+(flags.length>1?'es':'')+'.':'')+(prov.filter(r=>r.capId).length?' '+prov.filter(r=>r.capId).length+' capability stub'+(prov.filter(r=>r.capId).length>1?'s':'')+' added to the catalogue as Proposed.':''),p.id]);
   S.draft=emptyDraft();S.errs=[];S.follow=p.id;
-  go('queue');toast(p.id+' submitted. Follow it under Catalog. Scanned '+scanned+' initiatives, '+liveCaps().length+' catalogue entries and '+(REG.tools.length+REG.servers.length)+' registry items'+(ov.same[0]?'. Closest: '+ov.same[0].id+' ('+ov.same[0].score+'%).':'.'));
+  go('queue');toast(p.id+(old?' resubmitted for review. Scanned ':' submitted. Follow it under Catalog. Scanned ')+scanned+' initiatives, '+liveCaps().length+' catalogue entries and '+(REG.tools.length+REG.servers.length)+' registry items'+(ov.same[0]?'. Closest: '+ov.same[0].id+' ('+ov.same[0].score+'%).':'.'));
 }
 
 /* ---------- REVIEW QUEUE ---------- */
@@ -996,32 +1000,72 @@ function queueCards(){
     else if(reuseTop){rec=`No duplicate found. Approve, and start from ${esc(refName(reuseTop.ref))}.`;sug='approve'}
     else{rec='No overlaps found. Approve to discovery.';sug='approve'}
     const mergeRef=dupTop?dupTop.ref:'';
+    const og=originOf(p),pref=(p.reuse&&p.reuse.ref)||'',typed=og!=='new'&&pref;
+    if(typed){rec=`${esc(p.init)} asks to ${og==='extend'?'extend':'reuse'} <b>${esc(pref)}</b>. Check the scope, capabilities and value on the left, then approve it or send it back with a comment.`+(dupTop&&dupTop.t==='dup'?` The scan also found it ${dupTop.score}% similar to ${esc(dupTop.ref)}; merge it if that is really the same work.`:'');sug=og}
     const b=(k,label)=>`<button class="btn ${sug===k?'primary':''}" type="button" data-a="decide" data-id="${p.id}" data-k="${k}">${label}</button>`;
+    const choices=typed?b(og,(og==='extend'?'Approve extension of ':'Approve reuse of ')+esc(pref))+(dupTop&&dupTop.t==='dup'?b('merge','Merge into '+esc(mergeRef)):''):(dupTop&&dupTop.t==='dup'?b('merge','Merge into '+esc(mergeRef)):'')+(dupTop?b('reuse','Continue and reuse shared work')+b('keep','Keep as separate initiative'):b('approve','Approve to discovery'));
+    const decideBar=S.chg===p.id?`<div class="decide" style="display:block"><label for="chgtxt" style="font-weight:500">What should ${esc(p.init)} change?</label><textarea id="chgtxt" data-chg="1" placeholder="A sentence or two. The submitter sees this." style="width:100%;min-height:70px;margin:6px 0">${esc(S.chgText||'')}</textarea>${S.chgErr?'<small style="color:var(--bad)">Add a short comment so they know what to change.</small>':''}<div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary" type="button" data-a="chgsend" data-id="${p.id}">Send back</button><button class="btn" type="button" data-a="chgcancel">Cancel</button></div></div>`:`<div class="decide">${choices}<button class="btn" type="button" data-a="chgopen" data-id="${p.id}">Request changes</button><span class="hint">Decision is recorded with your name and date.</span></div>`;
     return `<div class="block qcard">
      <div class="qhead"><div><h2><button class="link" type="button" data-a="open" data-id="${p.id}" style="font-family:var(--serif);font-size:20px;font-weight:500;color:var(--ink)">${esc(p.name)}</button></h2><div class="qmeta">${p.id} · ${esc(p.init)}, ${esc(p.dept)} · ${esc(p.track)} · submitted ${fd(p.sub)}</div></div>${pill(p.status==='Awaiting review'?'Awaiting review':'On track').replace('On track','Flagged').replace('ok','warn')}</div>
      <div class="qbody"><div><p style="font-weight:500">Problem</p><p class="muted" style="margin-bottom:10px">${esc(p.problem)}</p><p style="font-weight:500">Expected outcome</p><p class="muted">${esc(p.outcome)}</p><p class="muted" style="margin-top:10px">Business owner ${esc(p.biz)} · Target ${fd(p.target)}</p>${reuseBlock(p,true)}${capsSummary(p)}</div>
      <div><p style="font-weight:500;margin-bottom:6px">What Claude found</p>${fl.map(f=>`<div class="match"><div style="display:flex;justify-content:space-between;gap:10px"><span><span class="flag ${f.t}">${f.t==='dup'?'Duplicate':f.t==='sim'?'Similar':'Reuse'}</span> <b>${f.ref.startsWith('C')?esc(refName(f.ref)):f.ref+' '+esc(refName(f.ref))}</b></span><span class="score">${f.score}%</span></div><div class="mbar"><i class="${f.score>=75?'hot':f.score>=50?'mid':''}" style="width:${f.score}%"></i></div><div class="muted" style="font-size:12.5px">${esc(f.why)}</div></div>`).join('')}<div class="rec"><b>Suggested:</b> ${rec}</div></div></div>
-     <div class="decide">
-       ${dupTop&&dupTop.t==='dup'?b('merge','Merge into '+mergeRef):''}
-       ${dupTop?b('reuse','Continue and reuse shared work'):''}
-       ${dupTop?b('keep','Keep as separate initiative'):b('approve','Approve to discovery')}
-       <button class="btn" type="button" data-a="decide" data-id="${p.id}" data-k="changes">Request changes</button>
-       <span class="hint">Decision is recorded with your name and date.</span>
-     </div></div>`;
+     ${decideBar}</div>`;
   }).join('');
 }
-function decide(id,k){
+/** Initiatives that said they reuse or extend this one. Derived from their own decision, so there is nothing extra to keep in step. */
+const buildersOn=p=>P.filter(c=>c.id!==p.id&&c.reuse&&c.reuse.ref===p.id&&/^(Reuse|Extend)/.test(c.reuse.decision||'')&&c.status!=='Merged'&&c.status!=='Returned'&&c.status!=='draft');
+function decide(id,k,comment){
   const p=byId(id);const dupTop=p.flags.filter(f=>f.d==='open'&&(f.t==='dup'||f.t==='sim')).sort((a,b)=>b.score-a.score)[0];
   let msg='';
+  const og=originOf(p),ref=(p.reuse&&p.reuse.ref)||'';
   const close=t=>p.flags.forEach(f=>{if(f.d==='open'&&(f.t==='dup'||f.t==='sim'))f.d=t});
-  if(k==='merge'){(p.prov||[]).forEach(r=>{const c=r.capId&&capById(r.capId);if(c&&c.state==='Proposed')c.state='Withdrawn'});TAX.forEach(t=>{t.inits=t.inits.filter(x=>x!==p.id);if(t.state==='Open'&&!t.inits.length)t.state='Withdrawn'});p.status='Merged';p.mergedInto=dupTop.ref;close('decided');msg=id+' merged into '+dupTop.ref+'. Its owners have been notified.';p.log.push(['Merged into '+dupTop.ref])}
-  else if(k==='reuse'){if(p.stage===0){p.stage=1;ensureJira(p)}p.status='On track';close('decided');p.flags.forEach(f=>{if(f.t==='reuse'&&f.d==='open')f.d='adopted'});msg=id+' continues in discovery and will build on the shared work.';p.log.push(['Approved to build on shared work'])}
-  else if(k==='keep'){if(p.stage===0){p.stage=1;ensureJira(p)}p.status='On track';close('decided');msg=id+' kept as a separate initiative and moved to discovery.';p.log.push(['Kept separate after overlap review'])}
-  else if(k==='approve'){if(p.stage===0){p.stage=1;ensureJira(p)}p.status='On track';msg=id+' approved and moved to discovery. A Jira ticket will be created.';p.log.push(['Approved to discovery'])}
-  else{p.status='Returned';msg=id+' returned to '+p.init+' with a request for changes.';p.log.push(['Returned for changes'])}
+  const start=()=>{if(p.stage===0){p.stage=1;ensureJira(p)}p.status='On track';delete p.changes};
+  if(k==='merge'){
+    (p.prov||[]).forEach(r=>{const c=r.capId&&capById(r.capId);if(c&&c.state==='Proposed')c.state='Withdrawn'});TAX.forEach(t=>{t.inits=t.inits.filter(x=>x!==p.id);if(t.state==='Open'&&!t.inits.length)t.state='Withdrawn'});
+    p.status='Merged';p.mergedInto=dupTop.ref;close('decided');msg=id+' merged into '+dupTop.ref+'.';p.log.push(['Merged into '+dupTop.ref]);
+    const tg=byId(dupTop.ref);
+    if(tg){
+      /* carry what it was asking for over to the target, and point everything that referred to it at the target */
+      tg.mergedFrom=(tg.mergedFrom||[]).concat([{id:p.id,name:p.name,by:p.init,at:TODAY,scope:(p.reuse&&p.reuse.scope)||'',capabilities:(p.prov||[]).map(r=>{const c=r.capId&&capById(r.capId);return c?c.name:(r.type||'')}).filter(Boolean).join(', ')}]);
+      const re=new RegExp(p.id.replace(/[^A-Za-z0-9]/g,'\\$&')+'(?![0-9A-Za-z])','g');
+      P.forEach(o=>{if(o.id===p.id||o.id===tg.id)return;o.related=[...new Set((o.related||[]).map(x=>x===p.id?tg.id:x))];o.deps=(o.deps||[]).map(d=>String(d).replace(re,tg.id));if(o.reuse&&o.reuse.ref===p.id){o.reuse.ref=tg.id;o.reuse.name=tg.name}});
+      tg.related=(tg.related||[]).filter(x=>x!==p.id);logIt(tg,'Merged in '+p.id+' '+p.name);
+    }
+  }
+  else if(k==='extend'||k==='reuse'&&og!=='new'&&ref){start();close('decided');p.flags.forEach(f=>{if(f.t==='reuse'&&f.d==='open')f.d='adopted'});const w=og==='extend'?'extension of ':'reuse of ';msg=id+' approved: '+w+ref+'. It moves to discovery.';p.log.push(['Approved '+w+ref])}
+  else if(k==='reuse'){start();close('decided');p.flags.forEach(f=>{if(f.t==='reuse'&&f.d==='open')f.d='adopted'});msg=id+' continues in discovery and will build on the shared work.';p.log.push(['Approved to build on shared work'])}
+  else if(k==='keep'){start();close('decided');msg=id+' kept as a separate initiative and moved to discovery.';p.log.push(['Kept separate after overlap review'])}
+  else if(k==='approve'){start();msg=id+' approved and moved to discovery.';p.log.push(['Approved to discovery'])}
+  else{const who=(typeof window!=='undefined'&&window.__USER__)||'Governance board';p.status='Returned';p.changes={comment:String(comment||'').trim(),by:who,at:TODAY};msg=id+' returned to '+p.init+' for changes.';p.log.push(['Returned for changes: '+p.changes.comment])}
   p.log[p.log.length-1].push((typeof window!=='undefined'&&window.__USER__)||'Governance board',TODAY);
   EVENTS.unshift([TODAY,msg,id]);
   render();toast(msg);
+  if(LIVE.on)integrate(p,k,comment);
+}
+/** After a decision: tell Teams and create the Jira ticket. Both are dummies on the server until they are connected. */
+function integrate(p,k,comment,quiet){
+  const body={id:p.id,decision:k,name:p.name,by:p.init,parent:(k==='merge'?p.mergedInto:(p.reuse&&p.reuse.ref))||'',comment:comment||'',hasJira:!!p.jira};
+  return fetch('/api/integrations/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{
+    const t=j.teams?(j.teams.state==='sent'?'Teams notified.':j.teams.state==='failed'?'Teams could not be reached.':'Teams is not connected yet; recorded only.'):'';
+    let jr='';
+    if(j.jira&&j.jira.key){p.jira=[j.jira.key,0,0];p.jiraUrl=j.jira.url||'';delete p.jiraQueued;p.log.push(['Jira '+j.jira.key+' created','Hub',TODAY]);jr='Jira '+j.jira.key+' created.'}
+    else if(j.jira&&j.jira.state==='not connected'){p.jiraQueued=TODAY;jr='Jira is not connected yet; the ticket will be created once it is.'}
+    else if(j.jira&&j.jira.state==='failed'){p.jiraQueued=TODAY;jr='Jira could not be reached.'}
+    if(j.jira&&typeof liveSaveSoon==='function')liveSaveSoon();
+    if(!quiet)toast([t,jr].filter(Boolean).join(' '));
+    if(S.view==='access')accessLoad();
+    render();return j;
+  }).catch(()=>{if(!quiet)toast('Decision saved. The Teams and Jira step could not be reached.')});
+}
+const kwDecl=(io,k)=>{const v=(io&&io[k])||'';return v==='To be declared'?'':v};
+function draftFromInit(p){
+  const d=emptyDraft();
+  Object.assign(d,{name:p.name,problem:p.problem,init:p.init,dept:p.dept,track:p.track,biz:p.biz,deliv:p.deliv||'',plat:p.plat||'',tag:p.tag||'',rev:p.rev==='Yes'?'Yes':'No',outcome:p.outcome||'',target:p.target,related:(p.related||[]).filter(x=>!(p.reuse&&x===p.reuse.ref)).join(', '),cons:(p.cons||[]).slice(),doms:(p.domTags||[]).slice(),resubmit:p.id});
+  d.prov=(p.prov||[]).map(r=>{const c=(r.capId&&capById(r.capId))||{};return {name:c.name||'',type:r.type||'',newType:'',dom:r.dom||'',reusable:r.reusable||'Unsure',inp:kwDecl(c.io,'in'),out:kwDecl(c.io,'out')}});
+  if(!d.prov.length)d.prov=[newProv()];
+  const r=p.reuse;
+  if(r&&/^(Reuse|Extend)/.test(r.decision||'')&&r.ref){d.sel=r.ref;d.selName=r.name||'';d.selMode=/^Extend/.test(r.decision)?'Extend':'Reuse';d.selScore=r.score||0;d.selScope=r.scope||'';d.selCaps=r.capabilities||'';d.selValue=r.value||''}
+  return d;
 }
 
 /* ---------- CATALOGUE ---------- */
@@ -1048,12 +1092,25 @@ function reuseBlock(p,compact){
   if(!facts&&!parent)return '';
   return `<div class="block dsec"${compact?' style="margin-top:10px"':''}><h3>${label}${parent?': '+parent:''}${r.score?` <span class="muted" style="font-weight:400">(${esc(r.score)}% match)</span>`:''}</h3><div class="facts" style="grid-template-columns:1fr">${facts}</div></div>`;
 }
+function changesBlock(p){
+  if(p.status!=='Returned'||!p.changes)return '';
+  const c=p.changes;
+  return `<div class="block dsec" style="border-color:var(--warn)"><h3>Changes requested</h3><p style="white-space:pre-wrap;margin:0 0 6px">${esc(c.comment||'')}</p><p class="muted" style="margin:0 0 10px">Asked by ${esc(c.by||'the board')}${c.at?' on '+fd(c.at):''}.</p><button class="btn primary" type="button" data-a="resubmit" data-id="${esc(p.id)}">Edit and resubmit</button></div>`;
+}
+function buildersBlock(p){
+  const L=buildersOn(p);if(!L.length)return '';
+  return `<div class="block dsec"><h3>Built on this initiative</h3>${L.map(c=>`<div class="match"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><span class="pill ${originOf(c)==='extend'?'ai':'ok'}">${originOf(c)==='extend'?'Extends':'Reuses'}</span> <button class="link" type="button" data-a="open" data-id="${esc(c.id)}">${esc(c.id)} ${esc(c.name)}</button></span>${pill(c.status)}</div>${c.reuse.scope?`<div class="muted" style="font-size:12.5px;margin-top:4px">${esc(c.reuse.scope)}</div>`:''}</div>`).join('')}</div>`;
+}
+function mergedBlock(p){
+  const L=p.mergedFrom||[];if(!L.length)return '';
+  return `<div class="block dsec"><h3>Merged into this initiative</h3>${L.map(m=>`<div class="match"><b>${esc(m.id)} ${esc(m.name)}</b><div class="muted" style="font-size:12.5px">Submitted by ${esc(m.by||'')}${m.at?', merged '+fd(m.at):''}</div>${m.scope?`<div style="margin-top:4px">${esc(m.scope)}</div>`:''}${m.capabilities?`<div class="muted" style="font-size:12.5px">Capabilities it asked for: ${esc(m.capabilities)}</div>`:''}</div>`).join('')}</div>`;
+}
 function drawer(p){
   const m=milestones(p);
   const startD=p.sub;const endD=addDays(p.fc>p.target?p.fc:p.target,10);
   const tot=Math.max(dd(endD,startD),1);const pos=d=>Math.max(0,Math.min(100,dd(d,startD)/tot*100));
   const cls=p.status==='Blocked'?'bad':p.status==='At risk'?'warn':'';
-  const jira=p.jira?`<div class="jira"><b>${p.jira[0]}</b><div class="prog2"><i style="width:${p.jira[1]/p.jira[2]*100}%"></i></div><span class="muted">${p.jira[1]} of ${p.jira[2]} issues done</span></div>`:'<p class="muted">No Jira epic yet. One is created when the board approves this initiative.</p>';
+  const jira=p.jira?`<div class="jira"><b>${esc(p.jira[0])}</b>${p.jira[2]?`<div class="prog2"><i style="width:${p.jira[1]/p.jira[2]*100}%"></i></div><span class="muted">${p.jira[1]} of ${p.jira[2]} issues done</span>`:'<span class="muted">Created in Jira</span>'}${/^https?:\/\//.test(p.jiraUrl||'')?` <a href="${esc(p.jiraUrl)}" target="_blank" rel="noopener">Open in Jira</a>`:''}</div>`:p.jiraQueued?'<p class="muted">Waiting for Jira. Jira is not connected yet, so no ticket exists. One is created when it is connected.</p>':'<p class="muted">No Jira epic yet. One is created when the board approves this initiative.</p>';
   const canRoll=p.stage>=5&&p.status!=='Merged';
   const free=TRACKS.filter(t=>!p.roll.some(r=>r[0]===t));
   const roll=(p.roll.length?`<div class="tdots">${p.roll.map(([t,s])=>canRoll&&s!=='live'?`<button class="chip" type="button" data-a="roll" data-id="${p.id}" data-t="${esc(t)}" title="Move to ${s==='planned'?'pilot':'live'}"><span class="ad ${adc(s)}" style="width:10px;height:10px;margin-right:6px"></span>${t}: ${s}</button>`:`<span class="tdot"><span class="ad ${adc(s)}"></span>${t}: ${s}</span>`).join('')}</div>`:'<p class="muted">Not in rollout yet.</p>')+(canRoll?`<p class="muted" style="margin-top:8px;font-size:12.5px">Select a planned or pilot track to move it forward.</p>${free.length?`<div class="ctl" style="margin-top:10px;padding-top:10px"><label>Add a track<select id="rl_t">${free.map(t=>`<option>${t}</option>`).join('')}</select></label><button class="btn sm" type="button" data-a="addroll" data-id="${p.id}">Add to rollout plan</button></div>`:''}`:'');
@@ -1061,13 +1118,13 @@ function drawer(p){
   const riskForm=p.stage>=1?`<div class="ctl" style="margin-top:12px;padding-top:12px"><label style="flex:1;min-width:200px">Add a risk or blocker<input id="rk_t" type="text" placeholder="What could stop or slow delivery?"></label><label>Type<select id="rk_s"><option value="warn">Risk</option><option value="bad">Blocker</option></select></label><button class="btn sm" type="button" data-a="addrisk" data-id="${p.id}">Add</button></div>`:'';
   const deps=p.deps.length?`<ul style="margin:0;padding-left:18px">${p.deps.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:'<p class="muted">No dependencies recorded.</p>';
   const fl=p.flags.length?p.flags.map(f=>`<div class="match"><div style="display:flex;justify-content:space-between;gap:10px"><span><span class="flag ${f.t}">${f.t==='dup'?'Duplicate':f.t==='sim'?'Similar':'Reuse'}</span> <b>${f.ref.startsWith('C')?esc(refName(f.ref)):`<button class="link" type="button" data-a="open" data-id="${f.ref}">${f.ref} ${esc(refName(f.ref))}</button>`}</b> <span class="muted">${f.d==='open'?'':'· '+(f.d==='adopted'?'reused':'reviewed')}</span></span><span class="score">${f.score}%</span></div><div class="muted" style="font-size:12.5px;margin-top:2px">${esc(f.why)}</div></div>`).join(''):'<p class="muted">No overlaps or reuse options found.</p>';
-  const log=(p.log||[]).map(l=>`<tr><td>${fd(l[2])}</td><td>${esc(l[0])}</td><td>${l[1]}</td></tr>`).join('');
+  const log=(p.log||[]).map(l=>`<tr><td>${fd(l[2])}</td><td>${esc(l[0])}</td><td>${esc(l[1])}</td></tr>`).join('');
   return `<div class="scrim" data-a="close"></div><aside class="drawer" ${S._same?'style="animation:none"':''} role="dialog" aria-label="${esc(p.name)}">
    <div class="dhead"><div><span class="muted">${p.id} · ${esc(p.cap)}</span><h2>${esc(p.name)}</h2><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${pill(p.status)}<span class="pill mute">${esc(STAGES[p.stage])}</span>${p.mergedInto?`<span class="pill mute">Merged into ${p.mergedInto}</span>`:''}</div></div><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>
    ${actionBlock(p)}
    <div class="block dsec"><h3>Ownership</h3><div class="facts"><div><span>Initiated by</span><b>${esc(p.init)}</b></div><div><span>Business owner</span><b>${esc(p.biz)}</b></div><div><span>Delivery owner</span><b>${p.deliv?esc(p.deliv):'Not assigned'}</b></div><div><span>Department</span><b>${esc(p.dept)}</b></div><div><span>Product track</span><b>${esc(p.track)}</b></div><div><span>Submitted</span><b>${fd(p.sub)}</b></div><div><span>Platform / stack</span><b>${esc(p.plat)}</b></div><div><span>Category tag</span><b>${esc(p.tag)}</b></div><div><span>2027 revenue deck</span><b>${p.rev==='Yes'?'In the deck':'Not in the deck'}</b></div></div></div>
    <div class="block dsec"><h3>Register notes</h3><div class="facts" style="grid-template-columns:1fr 1fr"><div><span>Related initiatives</span><b>${relLinks(p)}</b></div><div><span>Overlap status</span><b><span class="pill ${ovCls(ovStatus(p))}">${ovStatus(p)}</span></b></div><div><span>Open follow-up</span><b>${esc(p.follow)}</b></div><div><span>Jira work item</span><b>${p.jira?p.jira[0]:'None yet'}</b></div></div><p class="muted" style="margin-top:10px">${esc(ovNotes(p))}</p></div>
-   ${reuseBlock(p)}
+   ${changesBlock(p)}${reuseBlock(p)}${buildersBlock(p)}${mergedBlock(p)}
    <div class="block dsec"><h3>Problem and outcome</h3><p>${esc(p.problem)}</p><p class="muted" style="margin-top:6px"><b style="color:var(--ink);font-weight:500">Expected outcome:</b> ${esc(p.outcome)}</p></div>
    ${demoSection(p)}${wfSection(p)}${capSection(p)}${regSection(p)}<div class="block dsec"><h3>Lifecycle</h3><div class="stepper">${STAGES.map((s,i)=>`<div class="${i<p.stage?'done':i===p.stage?'cur '+cls:''}"><i></i>${s}</div>`).join('')}</div>
     <h3 style="margin-top:22px">Target and forecast</h3>
@@ -1076,7 +1133,7 @@ function drawer(p){
      ${p.fc!==p.target?`<div class="mk fc" style="left:${pos(p.fc)}%;top:34px">${p.stage>=6?'Actual':'Forecast'} ${fd(p.fc)}</div>`:''}
      <div class="mk today" style="left:${pos(TODAY)}%">${''}</div></div>
     <p class="muted" style="margin-top:${p.fc!==p.target?'34px':'8px'}">${variance(p)===null?'Timeline starts after approval.':variance(p)>0?`Running ${variance(p)} days behind the target set at intake.`:variance(p)<0?`Ahead of target by ${-variance(p)} days.`:'On the target date.'}</p></div>
-   <div class="block dsec"><h3>Delivery (Jira)</h3>${jira}${p.jira&&p.stage<6?`<p style="margin-top:10px"><button class="btn sm" type="button" data-a="syncjira" data-id="${p.id}">Sync from Jira</button></p>`:''}
+   <div class="block dsec"><h3>Delivery (Jira)</h3>${jira}${p.jira&&p.jira[2]&&p.stage<6?`<p style="margin-top:10px"><button class="btn sm" type="button" data-a="syncjira" data-id="${p.id}">Sync from Jira</button></p>`:''}
     <table class="mt" style="margin-top:12px"><tr><th>Milestone</th><th>Planned</th><th>Actual or forecast</th><th>State</th></tr>${m.map(x=>`<tr><td>${x.s}</td><td>${fd(x.planned)}</td><td>${fd(x.actual)}</td><td>${x.state==='Done'?'<span class="pill ok">Done</span>':x.state==='In progress'?'<span class="pill info">In progress</span>':x.state==='Awaiting review'?'<span class="pill info">Awaiting review</span>':'<span class="pill mute">Planned</span>'}</td></tr>`).join('')}</table></div>
    <div class="block dsec"><h3>Rollout by product track</h3>${roll}</div>
    <div class="block dsec"><h3>Risks and blockers</h3>${risks}${riskForm}<h3 style="margin-top:16px">Dependencies</h3>${deps}</div>
@@ -2503,7 +2560,8 @@ function homeRows(){
   return L.map(p=>{
     const ov=openFlags(p).filter(f=>f.t==='dup'||f.t==='sim').length,dep=hDeps(p),other=(p.deps||[]).length-dep.length;
     const link=id=>`<button class="link" type="button" data-a="open" data-id="${esc(id)}">${esc(id)}</button>`;
-    const rel=[p.related.length?'Related: '+p.related.map(link).join(', '):'',dep.length?'Depends on: '+dep.map(link).join(', '):'',other>0?other+' other dependenc'+(other===1?'y':'ies'):''].filter(Boolean);
+    const bo=buildersOn(p),ex=bo.filter(x=>originOf(x)==='extend'),re=bo.filter(x=>originOf(x)==='reuse');
+    const rel=[p.related.length?'Related: '+p.related.map(link).join(', '):'',dep.length?'Depends on: '+dep.map(link).join(', '):'',ex.length?'Extended by: '+ex.map(x=>link(x.id)).join(', '):'',re.length?'Reused by: '+re.map(x=>link(x.id)).join(', '):'',other>0?other+' other dependenc'+(other===1?'y':'ies'):''].filter(Boolean);
     const og=originOf(p),ref=og!=='new'&&p.reuse&&p.reuse.ref?`<div class="id" style="margin-top:4px">of ${link(p.reuse.ref)}</div>`:'';
     return `<tr class="r" tabindex="0" data-a="open" data-id="${esc(p.id)}"><td><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></td><td><span class="pill ${og==='reuse'?'ok':og==='extend'?'ai':'mute'}">${og==='reuse'?'Reuse':og==='extend'?'Extend':'New'}</span>${ref}</td><td class="wide">${esc(hShort(p.problem))}</td><td>${esc(p.init)}<div class="id">Business owner: ${esc(p.biz)}</div></td><td>${esc(p.plat||'To be confirmed')}</td><td>${pill(p.status)}<div class="id" style="margin-top:4px">${esc(STAGES[p.stage]||'')}</div>${ov?`<div style="margin-top:4px"><span class="flag sim">${ov} possible overlap${ov===1?'':'s'}</span></div>`:''}</td><td>${rel.length?rel.map(x=>`<div style="font-size:12.5px">${x}</div>`).join(''):'<span class="muted">None</span>'}</td></tr>`;
   }).join('');
@@ -2518,7 +2576,7 @@ function homeView(){
   <div class="block" style="margin-top:16px">
    <div class="filters">
     <input type="search" id="hq" placeholder="Search by name, description, owner or platform" value="${esc(f.q)}" aria-label="Search initiatives">
-    <select data-f="status" aria-label="Status"><option value="">Any status</option>${['On track','At risk','Blocked','Awaiting review'].map(x=>`<option ${f.status===x?'selected':''}>${x}</option>`).join('')}<option value="risk" ${f.status==='risk'?'selected':''}>At risk or blocked</option></select>
+    <select data-f="status" aria-label="Status"><option value="">Any status</option>${['On track','At risk','Blocked','Awaiting review','Returned'].map(x=>`<option ${f.status===x?'selected':''}>${x}</option>`).join('')}<option value="risk" ${f.status==='risk'?'selected':''}>At risk or blocked</option></select>
     <select data-f="origin" aria-label="Initiative type"><option value="">Any type</option>${[['new','New'],['reuse','Reuse'],['extend','Extend']].map(([k,l])=>`<option value="${k}" ${f.origin===k?'selected':''}>${l}</option>`).join('')}</select>
     <select data-f="flag" aria-label="Overlaps"><option value="">All initiatives</option><option value="dup" ${f.flag==='dup'?'selected':''}>With possible overlaps</option><option value="reuse" ${f.flag==='reuse'?'selected':''}>With reuse opportunities</option></select>
     <button class="btn" type="button" data-a="clear">Clear</button>
@@ -2890,8 +2948,23 @@ function accessBar(){
   return '<div class="muted" style="font-size:12.5px;margin-bottom:8px">Signed in as <b>'+esc(ME.name)+'</b> ('+(ME.hubRole||(ME.role==='admin'?'Admin':lst))+') · <button class="link" type="button" data-a="acout">Sign out</button></div>';
 }
 S.ac={users:[],audit:[],key:null,loaded:false,review:null,auditCheck:null,requests:[]};
-function accessLoad(){fetch('/api/admin/users').then(r=>r.ok?r.json():{users:[],audit:[]}).then(j=>{S.ac.users=j.users||[];S.ac.audit=j.audit||[];S.ac.review=j.review||null;S.ac.auditCheck=j.auditCheck||null;S.ac.requests=j.requests||[];S.ac.sso=j.sso||null;S.ac.loaded=true;if(S.view==='access'||!S.ac.navDone){S.ac.navDone=true;render()}}).catch(()=>{})}
+function accessLoad(){fetch('/api/admin/users').then(r=>r.ok?r.json():{users:[],audit:[]}).then(j=>{S.ac.users=j.users||[];S.ac.audit=j.audit||[];S.ac.review=j.review||null;S.ac.auditCheck=j.auditCheck||null;S.ac.requests=j.requests||[];S.ac.int=j.integrations||null;S.ac.outbox=j.outbox||[];S.ac.sso=j.sso||null;S.ac.loaded=true;if(S.view==='access'||!S.ac.navDone){S.ac.navDone=true;render()}}).catch(()=>{})}
 function acPost(url,body){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.error||'failed');return j}))}
+function intBlock(){
+  const I=S.ac.int;if(!I)return '';
+  const st=on=>on?'<span class="pill ok">Connected</span>':'<span class="pill mute">Not connected: recording only</span>';
+  const wait=P.filter(p=>p.jiraQueued&&!p.jira&&p.status!=='Merged'&&p.status!=='Returned');
+  const rows=(S.ac.outbox||[]).map(o=>`<tr><td class="muted">${esc(String(o.at).slice(0,16).replace('T',' '))}</td><td>${o.channel==='teams'?'Teams':'Jira'}</td><td>${esc(o.text)}${o.detail?`<div class="muted" style="font-size:12px">${esc(o.detail)}</div>`:''}</td><td>${o.state==='sent'?'<span class="pill ok">Sent</span>':o.state==='failed'?'<span class="pill bad">Failed</span>':'<span class="pill mute">Recorded only</span>'}</td></tr>`).join('');
+  return `<div class="block"><h2>Integrations</h2><p class="sub">Board decisions notify Teams and create a Jira ticket. Until each is connected it only records what it would have sent, so the flow works without them. Connect them on the server (WEBHOOK_URL for Teams; JIRA_BASE_URL, JIRA_PROJECT, JIRA_EMAIL and JIRA_TOKEN for Jira), then restart.</p>
+   <div class="facts" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><div><span>Teams</span><b style="font-weight:400">${st(I.teams)}</b></div><div><span>Jira${I.jiraProject?' · project '+esc(I.jiraProject):''}</span><b style="font-weight:400">${st(I.jira)}</b></div></div>
+   ${wait.length&&I.jira?`<p style="margin-top:12px"><button class="btn primary" type="button" data-a="jirabackfill">Create Jira tickets for ${wait.length} approved initiative${wait.length===1?'':'s'} waiting for Jira</button></p>`:wait.length?`<p class="muted" style="margin-top:10px">${wait.length} approved initiative${wait.length===1?' is':'s are'} waiting for Jira. Connect it, then create their tickets here.</p>`:''}
+   ${rows?`<div style="overflow-x:auto;margin-top:12px"><table class="bftab"><tr><th>When</th><th>Where</th><th>What</th><th>Result</th></tr>${rows}</table></div>`:'<p class="muted" style="margin-top:10px">Nothing recorded yet. It appears here after the first board decision.</p>'}</div>`;
+}
+async function jiraBackfill(){
+  const L=P.filter(p=>p.jiraQueued&&!p.jira&&p.status!=='Merged'&&p.status!=='Returned');let n=0;
+  for(const p of L){const j=await integrate(p,'jira','',true);if(j&&j.jira&&j.jira.key)n++}
+  toast(n+' of '+L.length+' Jira ticket'+(L.length===1?'':'s')+' created.');accessLoad();
+}
 function sessBlock(){
   return `<div class="block"><h2>Sessions</h2><p class="sub">Okta sessions last 4 hours and the admin sign-in 8 hours. If someone leaves or a key or cookie may have leaked, end sessions now. People sign in again straight away; your admin key still works.</p><div class="filters"><input id="acSessEmail" type="email" placeholder="Person's email" maxlength="120" style="max-width:240px"><button class="btn sm" type="button" data-a="acsessone">Sign this person out</button><button class="btn sm" type="button" data-a="acsessall">Sign everyone out</button></div></div>`;
 }
@@ -2914,6 +2987,7 @@ function accessView(){
   return `${header('Access','You are the admin. Anyone can view without signing in. Add, Edit and Delete work only for people you give a key and permissions to.')}
   ${key}
   ${ssoBlock()}
+  ${intBlock()}
   <div class="block"><h2>Features</h2><p class="sub">Switch parts of the dashboard on or off for everyone.</p>${featSwitch()}</div>
   ${sessBlock()}
   ${reqBlock()}
@@ -2953,7 +3027,7 @@ function liveInit(){
   const r0=render;render=function(){r0();liveSaveSoon()};
   setInterval(()=>livePoll(false),20000);setTimeout(()=>livePoll(false),1500);
 }
-window.__hub={selMode,intake,kwTerms,kwSearch,kwSearchAll,kwMark,kwMerge,kwResultsHtml,selBoxHtml,selPick,selClear,selNone,selWhy,checkHtml,FEAT,setFeatures,applySettings,S,P,CAPS,TAX,REG,TYPE_INFO,EVENTS,DOMAINS,applyState,exportState,setToday,syncDomains,overlapCheck,candidateOf,flagsFromOverlap,scanSummary,suggestDomain,domainsOf,domainStats,active,byId,capById,regNeeded,regDone,toolFor,toolState,wfAt,primaryDom,decide,liveCaps,sim,domOfType,openFlags,logIt,stateByStage,csRank,toolName,LIVE,liveSave,livePoll,liveDiff,liveMerge,render,go,submitDraft,emptyDraft,addConductExample,demoSection,bizDays,podInfo,podGoals,svClock,toolPairs,createServer,POD,serverTools,serverDomains,serversOfTool,GOLDEN,manifestDraft,newSf,addMcpReuseExample,LIVE,clashPanel,clashAct,takeSnap,catalogEntries,catalogView,catalogBody,registerTool,regMap,toolsFor,commonByTrack,confirmCommon,commonView,commonFlow,needsOf,saveAct,newAct,extResp,xpOf,mfFromForm,tfDerived,mfMissing,mfDrift,mfSet,mfApprove,mfImport,approvalPath,lintTool,toolHash,descHash,confCount,confOf,confSet,decSet,standardView,mcpServers,CONF,GA_GATE,strongMatch,reuseOk,intakeStats,toolIntake,tfOverlap,frameworkView};
+window.__hub={buildersOn,decide,draftFromInit,changesBlock,buildersBlock,mergedBlock,intBlock,selMode,intake,kwTerms,kwSearch,kwSearchAll,kwMark,kwMerge,kwResultsHtml,selBoxHtml,selPick,selClear,selNone,selWhy,checkHtml,FEAT,setFeatures,applySettings,S,P,CAPS,TAX,REG,TYPE_INFO,EVENTS,DOMAINS,applyState,exportState,setToday,syncDomains,overlapCheck,candidateOf,flagsFromOverlap,scanSummary,suggestDomain,domainsOf,domainStats,active,byId,capById,regNeeded,regDone,toolFor,toolState,wfAt,primaryDom,decide,liveCaps,sim,domOfType,openFlags,logIt,stateByStage,csRank,toolName,LIVE,liveSave,livePoll,liveDiff,liveMerge,render,go,submitDraft,emptyDraft,addConductExample,demoSection,bizDays,podInfo,podGoals,svClock,toolPairs,createServer,POD,serverTools,serverDomains,serversOfTool,GOLDEN,manifestDraft,newSf,addMcpReuseExample,LIVE,clashPanel,clashAct,takeSnap,catalogEntries,catalogView,catalogBody,registerTool,regMap,toolsFor,commonByTrack,confirmCommon,commonView,commonFlow,needsOf,saveAct,newAct,extResp,xpOf,mfFromForm,tfDerived,mfMissing,mfDrift,mfSet,mfApprove,mfImport,approvalPath,lintTool,toolHash,descHash,confCount,confOf,confSet,decSet,standardView,mcpServers,CONF,GA_GATE,strongMatch,reuseOk,intakeStats,toolIntake,tfOverlap,frameworkView};
 
 /* ---------- KPI tiles and drill-down views ---------- */
 const KPIS=[['total','Total initiatives'],['new','New in 30 days'],['risk','At risk and dependencies'],['dup','Potential duplicates and overlaps'],['reuse','Reuse opportunities'],['shared','Shared across tracks']];
@@ -3237,6 +3311,11 @@ document.addEventListener('click',e=>{
   else if(a==='resetdraft'){S.draft=emptyDraft();S.errs=[];render()}
   else if(a==='submit')submitDraft();
   else if(a==='decide')decide(t.dataset.id,t.dataset.k);
+  else if(a==='chgopen'){S.chg=t.dataset.id;S.chgText='';S.chgErr=false;render();const f=$('#chgtxt');if(f&&f.focus)f.focus()}
+  else if(a==='chgcancel'){S.chg='';render()}
+  else if(a==='chgsend'){if(String(S.chgText||'').trim().length<10){S.chgErr=true;render();return}const id=t.dataset.id,c=S.chgText.trim();S.chg='';S.chgText='';decide(id,'changes',c)}
+  else if(a==='resubmit'){const q=byId(t.dataset.id);if(q){S.draft=draftFromInit(q);S.errs=[];S.sel=null;S.view='intake';render();window.scrollTo(0,0)}}
+  else if(a==='jirabackfill')jiraBackfill();
   else if(a==='startcap'){const c=capById(t.dataset.id);if(!S.draft.cons.includes(c.id))S.draft.cons.push(c.id);S.errs=[];go('intake');toast('Added to consumed capabilities: '+c.name)}
   else if(a==='agentrun'){liveCall('POST','/api/agent/run').then(()=>{toast('Agent run finished.');livePoll(true)}).catch(()=>toast('Could not start the agent.'))}
   else if(a==='agentack'){liveCall('POST','/api/agent/findings/'+t.dataset.id+'/ack').then(()=>livePoll(true)).catch(()=>{})}
@@ -3313,6 +3392,7 @@ document.addEventListener('input',e=>{
   if(t.id==='tq'){S.tq=t.value;render();const q=$('#tq');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}return}
   if(t.dataset&&t.dataset.tf!==undefined){if(t.tagName!=='SELECT')tfSet(t);return}
   if(t.dataset&&t.dataset.er!==undefined){if(t.tagName!=='SELECT')editSet(t);return}
+  if(t.dataset&&t.dataset.chg){S.chgText=t.value;return}
   if(t.id==='hq'){S.f.q=t.value;$('#htbody').innerHTML=homeRows();$('#hcount').textContent=homeList().length+' of '+active().filter(p=>p.status!=='draft').length+' initiatives';return}
   if(t.dataset&&t.dataset.scan){S.scan[t.dataset.scan]=t.value;const r=$('#scanres');if(r)r.innerHTML=scanHtml();return}
   if(t.dataset&&t.dataset.pr!==undefined){if(t.tagName!=='SELECT')provSet(t);return}

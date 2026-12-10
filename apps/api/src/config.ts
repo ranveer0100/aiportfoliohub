@@ -37,6 +37,11 @@ export const cfg = {
   TELEMETRY_CONNECTED: process.env.TELEMETRY_CONNECTED === 'true',
   WEBHOOK_URL: process.env.WEBHOOK_URL || '',
   WEBHOOK_FORMAT: process.env.WEBHOOK_FORMAT || 'text',      // text | teams-card (use teams-card for a Teams Workflows webhook)
+  JIRA_BASE_URL: process.env.JIRA_BASE_URL || '',            // for example https://yourcompany.atlassian.net (all four JIRA_ values are needed to connect)
+  JIRA_PROJECT: process.env.JIRA_PROJECT || '',              // the project key, for example AI
+  JIRA_EMAIL: process.env.JIRA_EMAIL || '',                  // the account the API token belongs to
+  JIRA_TOKEN: process.env.JIRA_TOKEN || '',                  // an Atlassian API token
+  JIRA_ISSUE_TYPE: process.env.JIRA_ISSUE_TYPE || 'Epic',
   PUBLIC_URL: process.env.PUBLIC_URL || '',                  // used in notification links, for example https://hub.example.internal
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || '',
   ANTHROPIC_MODEL: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',

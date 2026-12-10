@@ -29,7 +29,7 @@ export interface AgentState { findings: Finding[]; nextId: number; runs: number;
 /** Everything the service persists. */
 /** A person's request for an access key. The requester is not verified; the admin decides. */
 export interface AccessRequest { id: string; name: string; email: string; team: string; perms: Perms; reason: string; at: string; status: 'pending' | 'approved' | 'rejected'; decidedAt?: string; note?: string; userId?: string }
-export interface HubData { rev: number; createdAt: string; state: HubState; agent: AgentState; users: StoredUser[]; audit: AuditEntry[]; auditBase?: string; accessReview?: { at: string; by: string }; accessRequests?: AccessRequest[]; settings?: { showTools?: boolean }; sessionEpoch?: number; revokedUsers?: Record<string, number>; ssoPeople?: Record<string, { name: string; at: string }> }
+export interface HubData { rev: number; createdAt: string; state: HubState; agent: AgentState; users: StoredUser[]; audit: AuditEntry[]; auditBase?: string; accessReview?: { at: string; by: string }; accessRequests?: AccessRequest[]; settings?: { showTools?: boolean }; sessionEpoch?: number; revokedUsers?: Record<string, number>; ssoPeople?: Record<string, { name: string; at: string }>; notifications?: { at: string; channel: 'teams' | 'jira'; kind: string; ref: string; text: string; state: 'sent' | 'failed' | 'not connected'; detail?: string }[] }
 
 export type Collection = 'P' | 'CAPS' | 'tools' | 'servers' | 'TAX' | 'types' | 'decisions';
 /** `bases` holds, for items being changed, the copy the saver started from. It lets the server merge by field instead of rejecting. */
