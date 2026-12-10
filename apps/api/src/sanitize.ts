@@ -14,7 +14,7 @@ const CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 const ANGLE = /[<>]/;
 const QUOTES = /["'`]/;
 /** Fields that hold sentences or names and may contain quotes. They are still checked for < > and control characters. */
-const FREE = new Set(['name', 'problem', 'outcome', 'desc', 'description', 'why', 'reason', 'note', 'notes', 'text', 'detail', 'title', 'summary', 'inp', 'out', 'in', 'comment', 'message', 'body', 'risks', 'deps', 'log', 'follow', 'dept', 'biz', 'init', 'deliv', 'owner', 'plat', 'by']);
+const FREE = new Set(['name', 'problem', 'outcome', 'desc', 'description', 'why', 'reason', 'note', 'notes', 'text', 'detail', 'title', 'summary', 'inp', 'out', 'in', 'comment', 'message', 'body', 'scope', 'capabilities', 'value', 'risks', 'deps', 'log', 'follow', 'dept', 'biz', 'init', 'deliv', 'owner', 'plat', 'by']);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 function walk(v: any, key: string, where: string, out: string[]): void {

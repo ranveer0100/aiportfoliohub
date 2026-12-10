@@ -595,7 +595,7 @@ function findMatches(q,cap){
 
 /* ---------- register helpers ---------- */
 function emptyF(){return {q:'',dept:'',track:'',stage:'',status:'',flag:'',cat:'',rev:'',dom:''}}
-function emptyDraft(){return {name:'',problem:'',init:'',dept:'',track:'',biz:'',deliv:'',cap:'',prov:[newProv()],cons:[],doms:[],plat:'',tag:'',rev:'',related:'',outcome:'',target:'',reuse:'',reuseWhy:''}}
+function emptyDraft(){return {name:'',problem:'',init:'',dept:'',track:'',biz:'',deliv:'',cap:'',prov:[newProv()],cons:[],doms:[],plat:'',tag:'',rev:'',related:'',outcome:'',target:'',reuse:'',reuseWhy:'',kw:'',sel:'',selName:'',selScore:0,selMode:'',selScope:'',selCaps:'',selValue:'',none:false}}
 const PLATFORMS=['Claude API · AWS Lambda','Claude API · Azure Functions','Azure Document Intelligence · Python','Custom ML · SageMaker','Custom ML · Databricks','Vendor SaaS','Shared retrieval index (AI-107)','Other'];
 const CATEGORIES=['Customer experience','Productivity','Developer productivity','Revenue growth','Cost reduction','Risk and fraud','Legal and compliance','People and culture'];
 function ovStatus(p){
@@ -700,6 +700,10 @@ function actionBlock(p){
 }
 
 /* ---------- state ---------- */
+/* Feature switches. MCP tools are hidden until an admin turns them on (Access page or Capability registry). */
+const FEAT={tools:false};
+function applySettings(st){if(st&&typeof st.showTools==='boolean')FEAT.tools=st.showTools}
+function setFeatures(f){if(f&&typeof f.tools==='boolean')FEAT.tools=f.tools}
 const S={view:'domains',f:emptyF(),sel:null,pv:'portfolio',kpi:'total',draft:emptyDraft(),errs:[],askOpen:false,askHtml:'',capQ:'',capMat:'',capDom:'',capState:'',dv:'',regTab:'caps',scan:{name:'',text:''}};
 
 /* ---------- small renderers ---------- */
@@ -912,6 +916,8 @@ function intake(){
   return `${header('Submit an AI initiative','Tell us what you plan to build. Claude checks it against every existing and in-flight initiative before it reaches the board.')}
   <div class="intake">
    <div class="block"><h2>Initiative details</h2><p class="sub">Takes about three minutes. Similar work appears on the right as you type.</p>
+    <div class="form"><div class="field full"><label for="d_kw">Search existing initiatives by keyword</label><input id="d_kw" data-d="kw" type="text" autocomplete="off" placeholder="For example: ticket triage, invoice extraction" value="${esc(S.draft.kw||'')}"><small class="muted">Check whether something similar already exists before you describe your own.</small></div></div>
+    <div id="selbox" style="margin-top:12px">${selBoxHtml()}</div>
     <div class="form">
      ${fieldHtml('name','Initiative name','text')}
      ${fieldHtml('init','Your name (initiating person)','text')}
@@ -950,12 +956,13 @@ function sampleDraft(){
   S.draft={name:'Supplier bill data capture',problem:'Operations staff type supplier bill details into the payments system by hand, which causes mistakes and late payments.',init:'Shreya Kulkarni',dept:'Operations',track:'Risk Intelligence',biz:'Manoj Bhat',deliv:'',prov:[{name:'Supplier bill extraction',type:'Document Extraction',newType:'',dom:'Intelligent Enrichment',reusable:'Unsure',inp:'Supplier bill image or PDF',out:'Structured bill fields with confidence'}],cons:[],doms:[],cap:'',outcome:'Capture bill fields automatically and cut late payments.',target:'2027-02-26',plat:'Azure Document Intelligence · Python',tag:'Cost reduction',rev:'No',related:''};
 }
 function submitDraft(){
-  const d=S.draft;const req=['name','problem','init','dept','track','biz','tag','rev','outcome','target'];
+  const d=S.draft;const req=['name','problem','init','dept','track','biz','tag','rev','target'].concat(d.sel?[]:['outcome']);
   S.errs=req.filter(k=>!String(d[k]||'').trim());
+  if(d.sel){if((d.selScope||'').trim().length<KW_MIN)S.errs.push('selScope');if((d.selValue||'').trim().length<KW_MIN)S.errs.push('selValue');if(d.selMode==='Extend'&&(d.selCaps||'').trim().length<KW_MIN)S.errs.push('selCaps')}
   const rows=usedRows(d);
   const rowsOk=rows.length&&rows.every(r=>rowType(r)&&(domOfType(rowType(r))||r.dom)&&r.inp.trim()&&r.out.trim());
   if(!(rows.length?rowsOk:d.cons.length))S.errs.push('prov');
-  if(S.errs.length){render();toast('Complete the highlighted fields to submit.');return}
+  if(S.errs.length){render();toast(S.errs.some(k=>k.startsWith('sel'))?'Describe the additional scope, capabilities and incremental value to submit.':'Complete the highlighted fields to submit.');return}
   const cap=dcap(d);
   const ov=overlapCheck(draftCandidate(d));const flags=flagsFromOverlap(ov);const scanned=active().length;
   const sm=strongMatch(ov);
@@ -967,7 +974,7 @@ function submitDraft(){
     const capId=r.reusable==='No'?null:mkStub({id:pid,name:d.name,dept:d.dept,outcome:d.outcome},{name:r.name||d.name,type,dom:rd,inp:r.inp,out:r.out,reusable:r.reusable});
     return {type,capId,dom:rd,reusable:r.reusable};
   });
-  const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome,roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')'),flags,log:[],gate:{},plat:d.plat||'To be confirmed',tag:d.tag,rev:d.rev==='Yes'?'Yes':'No',related:(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom)].filter(Boolean))],scan:scanSummary(ov),reuse:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
+  const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome||(d.sel?(d.selValue||'').trim():''),roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')').concat(d.sel?[(d.selMode==='Extend'?'Extends ':'Reuses ')+d.selName+' ('+d.sel+')']:[]),flags,log:[],gate:{},plat:d.plat||'To be confirmed',tag:d.tag,rev:d.rev==='Yes'?'Yes':'No',related:[...new Set([...(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),...(d.sel?[d.sel]:[])])],follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom)].filter(Boolean))],scan:scanSummary(ov),reuse:d.sel?{decision:d.selMode==='Extend'?'Extend the existing work':'Reuse as is',ref:d.sel,name:d.selName,score:+d.selScore||0,kind:'initiative',scope:(d.selScope||'').trim(),capabilities:(d.selCaps||'').trim(),value:(d.selValue||'').trim(),why:selWhy(d),at:TODAY,by:d.init}:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
   P.unshift(p);EVENTS.unshift([TODAY,p.id+' submitted by '+d.init+'.'+(flags.length?' Claude found '+flags.length+' match'+(flags.length>1?'es':'')+'.':'')+(prov.filter(r=>r.capId).length?' '+prov.filter(r=>r.capId).length+' capability stub'+(prov.filter(r=>r.capId).length>1?'s':'')+' added to the catalogue as Proposed.':''),p.id]);
   S.draft=emptyDraft();S.errs=[];
   go('queue');toast(p.id+' submitted. Scanned '+scanned+' initiatives, '+liveCaps().length+' catalogue entries and '+(REG.tools.length+REG.servers.length)+' registry items'+(ov.same[0]?'. Closest: '+ov.same[0].id+' ('+ov.same[0].score+'%).':'.'));
@@ -1350,15 +1357,116 @@ function recFromOverlap(o){
 const REUSE_OPTS=['Reuse as is','Extend the existing work','Build new'];
 const GATE_INIT=75,GATE_TOOL=60;
 function strongMatch(o){
-  const a=o.same[0],r=(o.registry||[]).find(x=>x.kind==='tool'&&x.score>=GATE_TOOL);
+  const a=o.same[0],r=FEAT.tools?(o.registry||[]).find(x=>x.kind==='tool'&&x.score>=GATE_TOOL):null;
   return [a&&a.score>=GATE_INIT?{ref:a.id,name:a.name,score:a.score,kind:'initiative'}:null,r?{ref:r.id,name:r.name,score:r.score,kind:'tool'}:null].filter(Boolean).sort((x,y)=>y.score-x.score)[0]||null;
 }
 function reuseGate(m,d,err){
-  if(!m)return '';
+  if(!m||d.sel)return '';
   const need=d.reuse==='Build new';
   return `<div class="rec" style="margin-top:12px;border-color:${err?'var(--bad)':'var(--ai)'}"><b>Reuse decision needed.</b> Closest existing ${m.kind}: <b>${esc(m.ref+' '+m.name)}</b> (${m.score}%). Say how this submission relates to it before it goes to the board.<div class="form" style="margin-top:8px"><div class="field"><label for="rz">Decision</label><select id="rz" data-d="reuse"><option value="">Select</option>${REUSE_OPTS.map(o=>`<option ${d.reuse===o?'selected':''}>${o}</option>`).join('')}</select></div>${need?`<div class="field full"><label for="rw">Why is this not covered by ${esc(m.ref)}?</label><textarea id="rw" data-d="reuseWhy" placeholder="At least a sentence">${esc(d.reuseWhy||'')}</textarea></div>`:''}</div>${err?'<small style="color:var(--bad)">Choose a decision'+(need?' and give a reason':'')+' to submit.</small>':''}</div>`;
 }
-const reuseOk=(m,d)=>!m||(!!d.reuse&&(d.reuse!=='Build new'||(d.reuseWhy||'').trim().length>=15));
+const reuseOk=(m,d)=>!m||!!d.sel||(!!d.reuse&&(d.reuse!=='Build new'||(d.reuseWhy||'').trim().length>=15));
+/* ---------- keyword search, and choosing an initiative to reuse or extend (same rules as the /submit page) ---------- */
+const KW_STOP=new Set(['the','and','for','with','that','this','from','into','our','are','was','will','can','use','using','new','all','any','not','but','you','your','its','has','have','need','needs','want','wants','help','make','ai']);
+const KW_W={name:5,cap:4,dom:3,problem:2,outcome:2,who:1};
+const KW_MIN=15;
+function kwTerms(q){
+  const out=[];
+  for(const raw of String(q||'').toLowerCase().split(/[^a-z0-9]+/)){
+    if(raw.length<3||KW_STOP.has(raw))continue;
+    const t=raw.length>4&&raw.endsWith('s')&&!raw.endsWith('ss')?raw.slice(0,-1):raw;
+    if(!out.includes(t))out.push(t);
+    if(out.length>=12)break;
+  }
+  return out;
+}
+const kwHas=(text,t)=>new RegExp('(^|[^a-z0-9])'+t.replace(/[^a-z0-9]/g,'')+'[a-z0-9]*','i').test(text);
+function kwCaps(p){
+  return [...(p.prov||[]).map(r=>(((CAPS.find(c=>c.id===r.capId)||{}).name)||r.type||'')),p.cap||'',...CAPS.filter(c=>c.src===p.id).map(c=>c.name)].map(x=>String(x).trim()).filter((x,i,a)=>x&&a.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i).slice(0,6);
+}
+function kwSearch(q,limit){
+  const ts=kwTerms(q);if(!ts.length)return {terms:ts,hits:[]};const hits=[];
+  for(const p of P){
+    if(p.status==='Merged'||p.status==='draft')continue;
+    const capText=[...(p.prov||[]).map(r=>(r.type||'')+' '+((CAPS.find(c=>c.id===r.capId)||{}).name||'')),p.cap||'',...CAPS.filter(c=>c.src===p.id).map(c=>c.name+' '+(c.cat||''))].filter(Boolean).join(' | ');
+    const f={name:String(p.name||''),cap:capText,dom:(p.domTags||[]).join(' '),problem:String(p.problem||''),outcome:String(p.outcome||''),who:[p.track,p.dept,p.init,p.biz].join(' ')};
+    let got=0;const matched=[],where=new Set();
+    for(const t of ts){let best=0;for(const k of Object.keys(KW_W)){if(kwHas(f[k],t)&&KW_W[k]>best){best=KW_W[k];where.add(k)}}if(best){got+=best;matched.push(t)}}
+    if(!matched.length)continue;
+    const score=Math.min(100,Math.round(100*got/(5*ts.length)));if(score<25)continue;
+    hits.push({id:p.id,name:p.name,track:p.track||'',dept:p.dept||'',owner:p.init||'',status:p.status||'',stage:p.stage==null?0:p.stage,target:p.target||'',problem:String(p.problem||'').slice(0,300),outcome:String(p.outcome||'').slice(0,200),capabilities:kwCaps(p),domains:p.domTags||[],score,matched,where:[...where]});
+  }
+  hits.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+  return {terms:ts,hits:hits.slice(0,limit||8)};
+}
+/** Escapes text and wraps the typed keywords in <mark>. Works on the raw text so entities are never cut. */
+function kwMark(text,terms){
+  text=String(text==null?'':text);const ts=(terms||[]).map(t=>String(t).replace(/[^a-z0-9]/gi,'')).filter(t=>t.length>=3);
+  if(!ts.length)return esc(text);
+  const re=new RegExp('(^|[^a-z0-9])('+ts.join('|')+')[a-z0-9]*','gi');const spans=[];let m;
+  while((m=re.exec(text))){const a=m.index+m[1].length,b=m.index+m[0].length;if(b>a)spans.push([a,b])}
+  let out='',at=0;spans.forEach(([a,b])=>{if(a<at)return;out+=esc(text.slice(at,a))+'<mark>'+esc(text.slice(a,b))+'</mark>';at=b});
+  return out+esc(text.slice(at));
+}
+/** One list from the keyword hits and the overlap scan, best first. */
+function kwMerge(kw,o){
+  const map=new Map();
+  kw.hits.forEach(h=>map.set(h.id,Object.assign({},h,{kwScore:h.score,ovScore:0,why:''})));
+  if(o)[...o.same,...o.peers,...o.adjacent,...o.wording].forEach(m=>{
+    if(!m||!String(m.id).startsWith('AI-'))return;
+    const p=byId(m.id);if(!p||p.status==='Merged'||p.status==='draft')return;
+    const e=map.get(m.id)||{id:p.id,name:p.name,track:p.track||'',dept:p.dept||'',owner:p.init||'',status:p.status||'',stage:p.stage||0,target:p.target||'',problem:String(p.problem||'').slice(0,300),outcome:String(p.outcome||'').slice(0,200),capabilities:kwCaps(p),domains:p.domTags||[],kwScore:0,ovScore:0,matched:[],why:''};
+    e.ovScore=Math.max(e.ovScore||0,m.score);if(!e.why)e.why=m.why||'';map.set(m.id,e);
+  });
+  return [...map.values()].map(e=>Object.assign(e,{score:Math.max(e.kwScore||0,e.ovScore||0)})).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,8);
+}
+function kwCard(r,terms,d){
+  const dup=(r.ovScore||0)>=GATE_INIT,chosen=d.sel===r.id;
+  const kws=(r.matched||[]).length?'Keywords matched: '+r.matched.slice(0,6).map(esc).join(', ')+(r.matched.length>6?' and '+(r.matched.length-6)+' more':''):'';
+  const why=[r.why?esc(r.why):'',kws].filter(Boolean).join(' · ');
+  const cls=r.score>=75?'hot':r.score>=50?'mid':'';
+  return `<div class="match" style="${chosen?'border:2px solid var(--brand);':''}"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>${esc(r.id)} ${kwMark(r.name,terms)}</b>${dup?' <span class="flag dup">Possible duplicate</span>':''}${chosen?' <span class="flag reuse">Selected to '+esc(d.selMode==='Extend'?'extend':'reuse')+'</span>':''}</span><span class="score">${r.score}%</span></div><div class="mbar"><i class="${cls}" style="width:${r.score}%"></i></div>
+   <div class="muted" style="font-size:12.5px">${[r.track,r.dept,r.owner?('owner '+r.owner):'',r.status,STAGES[r.stage]||'',r.target?('target '+fd(r.target)):''].filter(Boolean).map(esc).join(' · ')}</div>
+   ${r.problem?`<div style="margin-top:4px">${kwMark(r.problem,terms)}</div>`:''}${(r.capabilities||[]).length?`<div style="margin-top:4px">${r.capabilities.map(c=>`<span class="chip">${kwMark(c,terms)}</span>`).join(' ')}</div>`:''}
+   ${why?`<div class="muted" style="font-size:12.5px;margin-top:4px">${why}</div>`:''}
+   <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-a="selpick" data-id="${esc(r.id)}" data-m="Reuse" data-s="${r.score}">Reuse this</button><button class="btn sm" type="button" data-a="selpick" data-id="${esc(r.id)}" data-m="Extend" data-s="${r.score}">Extend this</button>${chosen?'<button class="btn sm" type="button" data-a="selclear">Clear selection</button>':''}</div></div>`;
+}
+/** The keyword box and the written description are scored separately, so a long description does not dilute the keywords. */
+function kwSearchAll(qs,limit){
+  const best=new Map(),all=[];
+  qs.forEach(q=>{const r=kwSearch(q,50);r.terms.forEach(t=>{if(!all.includes(t))all.push(t)});r.hits.forEach(h=>{const o=best.get(h.id);if(!o||h.score>o.score)best.set(h.id,h)})});
+  return {terms:all,hits:[...best.values()].sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,limit||8)};
+}
+function kwResultsHtml(d,o,strong){
+  const q=[d.kw,d.name,d.problem].join(' ');
+  const kw=kwSearchAll([d.kw||'',(d.name||'')+' '+(d.problem||'')].filter(x=>x.trim()));const list=kwMerge(kw,o);
+  if(!kwTerms(q).length)return '';
+  const head='<p style="font-weight:500;margin:0 0 4px">Existing initiatives</p>';
+  if(!list.length)return head+'<div class="rec" style="border-color:var(--ok)"><b>No similar initiative found.</b> Nothing existing matches these keywords, so you can submit this as a new initiative. The search matches keywords, not meaning, so try other words if you expect something to exist.</div>';
+  let h=head;
+  const st=strong&&strong.kind==='initiative'?strong:null;
+  if(st&&!d.sel&&!d.none)h+=`<div class="rec" style="border-color:var(--bad);margin-bottom:8px"><b>Something very similar already exists: ${esc(st.ref+' '+st.name)} (${st.score}%).</b> Reuse or extend it with the buttons below. If it does not fit, choose "None of these fit" and say why.</div>`;
+  else if(!d.sel)h+=`<p class="muted" style="margin:0 0 6px">${list.length} possible match${list.length===1?'':'es'}. If one fits, reuse or extend it. If none do, continue as a new initiative.</p>`;
+  h+=list.map(r=>kwCard(r,kw.terms,d)).join('');
+  if(!d.sel&&!d.none)h+='<p style="margin-top:10px"><button class="btn" type="button" data-a="selnone">None of these fit: continue as a new initiative</button></p>';
+  return h;
+}
+function selBoxHtml(){
+  const d=S.draft;if(!d.sel)return '';
+  const ext=d.selMode==='Extend';
+  return `<div class="rec" style="margin:0 0 14px;border-color:var(--ok)"><b>You are choosing to ${ext?'extend':'reuse'} ${esc(d.sel)} ${esc(d.selName)}.</b> The board sees this next to your submission. <button class="btn sm" type="button" data-a="selclear">Clear selection</button>
+   <div class="form" style="margin-top:8px">${fieldHtml('selScope',ext?'Additional scope (at least 15 characters)':'What you will reuse, and for whom (at least 15 characters)','textarea')}${fieldHtml('selCaps',ext?'Additional capabilities (at least 15 characters)':'Capabilities you will not need to build (optional)','textarea')}${fieldHtml('selValue','Incremental value: what this adds beyond '+esc(d.sel)+' (at least 15 characters)','textarea')}</div></div>`;
+}
+const selWhy=d=>(d.selMode==='Extend'?'Additional scope: ':'Reuse: ')+(d.selScope||'').trim()+'. Capabilities: '+((d.selCaps||'').trim()||'none added')+'. Incremental value: '+(d.selValue||'').trim()+'.';
+function selPick(id,mode,score){
+  const p=byId(id);if(!p)return;const d=S.draft;
+  if(d.sel!==id){d.selScope='';d.selCaps='';d.selValue=''}
+  d.sel=id;d.selName=p.name;d.selMode=mode;d.selScore=+score||0;d.none=false;d.reuse='';d.reuseWhy='';
+  const b=$('#selbox');if(b)b.innerHTML=selBoxHtml();const c=$('#check');if(c)c.innerHTML=checkHtml();
+  if(b)b.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function selClear(){const d=S.draft;d.sel='';d.selName='';d.selMode='';d.selScore=0;d.selScope='';d.selCaps='';d.selValue='';const b=$('#selbox');if(b)b.innerHTML='';const c=$('#check');if(c)c.innerHTML=checkHtml()}
+function selNone(){const d=S.draft;d.sel='';d.none=true;d.reuse='Build new';const b=$('#selbox');if(b)b.innerHTML='';const c=$('#check');if(c)c.innerHTML=checkHtml()}
 const toolIntake=t=>t.scan||((byId(t.by)||{}).scan)||null;
 function intakeStats(){
   const A=active(),T=REG.tools;
@@ -1376,7 +1484,7 @@ function frameworkView(){
   <div class="banner">Draft framework for governance review. The thresholds (${GATE_INIT}% for initiatives, ${GATE_TOOL}% for tools) are starting values to tune against real submissions. The Hub can only gate work that comes through it.</div>
   <div class="statgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Submissions scanned',k.scanned+' of '+k.total,k.total-k.scanned+' initiatives pre-date intake scanning')}${tile('Reused or extended',k.reused,'Decisions recorded at the reuse gate')}${tile('Build new, justified',k.buildNew.length,'Listed below for the board')}${tile('Tools with an intake scan',k.toolsCovered+' of '+k.tools,k.toolsUncovered.length?k.toolsUncovered.length+' with no scan on record':'All covered')}</div>
   <p class="muted" style="margin:8px 0 0">How a capability becomes common and gets exposed is on the <a href="#" data-a="go" data-v="common">Common capabilities</a> page.</p>
-  <div class="actrow" style="margin-top:12px"><button class="btn primary" type="button" data-a="go" data-v="intake">Submit an initiative</button><button class="btn" type="button" data-a="toolnew">Register a tool</button><button class="btn" type="button" data-a="gotab" data-v="tools">Search the registry</button></div>
+  <div class="actrow" style="margin-top:12px"><button class="btn primary" type="button" data-a="go" data-v="intake">Submit an initiative</button>${FEAT.tools?`<button class="btn" type="button" data-a="toolnew">Register a tool</button><button class="btn" type="button" data-a="gotab" data-v="tools">Search the registry</button>`:''}</div>
   <div class="block" style="margin-top:16px"><h2>Reuse decisions to review</h2><p class="sub">Submissions and tools that chose to build new despite a close match.</p>${k.buildNew.length?`<div style="overflow-x:auto"><table class="bftab"><tr><th>Item</th><th>Type</th><th>Closest existing</th><th>Reason given</th></tr>${k.buildNew.map(x=>`<tr><td><b>${esc(x.id)}</b> ${esc(x.name)}</td><td>${x.kind}</td><td>${esc(x.ref||'')} <span class="muted">${x.score||''}%</span></td><td>${esc(x.why||'')}</td></tr>`).join('')}</table></div>`:'<p class="muted">None yet.</p>'}</div>
   <div class="block" style="margin-top:16px"><h2>Tools with no intake scan on record</h2><p class="sub">Registered before scanning existed or outside the intake paths. The agent raises one finding per tool.</p>${k.toolsUncovered.length?`<div>${k.toolsUncovered.map(t=>`<button class="chip" type="button" data-a="toolsel" data-id="${t.id}">${esc(t.id+' '+t.name)}</button>`).join(' ')}</div>`:'<p class="muted">None.</p>'}</div>
   <div class="block" style="margin-top:16px"><h2>Controls</h2><p class="sub">What is enforced by the Hub and what is not.</p><table class="bftab" style="min-width:0"><tr><th>Control</th><th>Where</th><th>Status</th></tr>
@@ -1447,7 +1555,7 @@ function catalogEntries(){
   const out=[];
   active().forEach(p=>{const m=domainsOf(p);out.push({kind:'Initiative',id:p.id,name:p.name,dom:m.primary||'Not mapped',type:((p.prov||[])[0]||{}).type||p.cap||'',who:p.track+' · '+p.biz,status:STAGES[p.stage]+' · '+p.status,note:m.status==='Proposed'?'Domain proposed':m.status==='Unmapped'?'Domain not mapped':''})});
   liveCaps().forEach(c=>out.push({kind:'Capability',id:c.id,name:c.name,dom:c.dom||domOfType(c.cat)||'Not mapped',type:c.cat,who:c.owner,status:c.state+' · '+c.mat,note:''}));
-  REG.tools.forEach(t=>{const cap=capById(t.capId)||{};const doms=(t.domains&&t.domains.length?t.domains:[cap.dom]).filter(Boolean);out.push({kind:'Tool',id:t.id,name:t.name,dom:doms[0]||'Not mapped',type:xpOf(t)+(cap.cat?' · '+cap.cat:''),who:t.owner||'',status:toolState(t),note:doms.length>1?'Also in '+doms.slice(1).join(', '):''})});
+  if(FEAT.tools)REG.tools.forEach(t=>{const cap=capById(t.capId)||{};const doms=(t.domains&&t.domains.length?t.domains:[cap.dom]).filter(Boolean);out.push({kind:'Tool',id:t.id,name:t.name,dom:doms[0]||'Not mapped',type:xpOf(t)+(cap.cat?' · '+cap.cat:''),who:t.owner||'',status:toolState(t),note:doms.length>1?'Also in '+doms.slice(1).join(', '):''})});
   return out;
 }
 const catalogFiltered=()=>{const q=(S.ctq||'').trim().toLowerCase();return catalogEntries().filter(e=>(!S.ctk||e.kind===S.ctk)&&(!S.ctd||e.dom===S.ctd)&&(!q||(e.id+' '+e.name+' '+e.type+' '+e.who+' '+e.dom+' '+e.status).toLowerCase().includes(q)))};
@@ -1464,22 +1572,24 @@ function catalogView(){
   const all=catalogEntries();const tile=(l,v,sub)=>`<div class="block stat"><b>${v}</b><span>${l}</span><span class="muted" style="font-size:11.5px">${esc(sub)}</span></div>`;
   const n=k=>all.filter(e=>e.kind===k).length,unm=all.filter(e=>e.dom==='Not mapped').length;
   return `${header('Catalog','Every initiative, capability and tool in one place, grouped by pipeline domain. Search here before you build, then submit only what is new.')}
-  <div class="statgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Initiatives',n('Initiative'),'In flight and live')}${tile('Capabilities',n('Capability'),'Reusable, in the catalogue')}${tile('Tools',n('Tool'),'Registered (MCP, API, agent, library)')}${tile('Not mapped to a domain',unm,unm?'Confirm their domain tags':'All mapped')}</div>
-  <div class="block" style="margin-top:16px"><div class="filters"><input type="search" id="ctq" data-ct="q" placeholder="Search by name, type, owner or ID" value="${esc(S.ctq||'')}" aria-label="Search the catalog"><select data-ct="k" aria-label="Kind"><option value="">All kinds</option>${['Initiative','Capability','Tool'].map(k=>`<option ${S.ctk===k?'selected':''}>${k}</option>`).join('')}</select><select data-ct="d" aria-label="Domain"><option value="">All domains</option>${DOM_NAMES.concat(['Not mapped']).map(d=>`<option ${S.ctd===d?'selected':''}>${esc(d)}</option>`).join('')}</select>${S.ctq||S.ctk||S.ctd?'<button class="btn sm" type="button" data-a="ctclear">Clear filters</button>':''}</div>
+  <div class="statgrid" style="grid-template-columns:repeat(4,1fr)">${tile('Initiatives',n('Initiative'),'In flight and live')}${tile('Capabilities',n('Capability'),'Reusable, in the catalogue')}${FEAT.tools?tile('Tools',n('Tool'),'Registered (MCP, API, agent, library)'):''}${tile('Not mapped to a domain',unm,unm?'Confirm their domain tags':'All mapped')}</div>
+  <div class="block" style="margin-top:16px"><div class="filters"><input type="search" id="ctq" data-ct="q" placeholder="Search by name, type, owner or ID" value="${esc(S.ctq||'')}" aria-label="Search the catalog"><select data-ct="k" aria-label="Kind"><option value="">All kinds</option>${['Initiative','Capability'].concat(FEAT.tools?['Tool']:[]).map(k=>`<option ${S.ctk===k?'selected':''}>${k}</option>`).join('')}</select><select data-ct="d" aria-label="Domain"><option value="">All domains</option>${DOM_NAMES.concat(['Not mapped']).map(d=>`<option ${S.ctd===d?'selected':''}>${esc(d)}</option>`).join('')}</select>${S.ctq||S.ctk||S.ctd?'<button class="btn sm" type="button" data-a="ctclear">Clear filters</button>':''}</div>
   <p class="muted" style="font-size:12.5px;margin:0">Matching is by keywords and declared type, not meaning. Initiatives sit under the domain of what they provide.</p></div>
   <div id="ctbody">${catalogBody()}</div>
   <div class="actrow" style="margin-top:16px"><span class="muted">Nothing here covers it?</span><button class="btn primary" type="button" data-a="go" data-v="intake">Submit a new initiative</button></div>`;
 }
 function checkHtml(){
   const d=S.draft;
-  if((d.name+' '+d.problem).trim().length<24)return `<p class="empty">Describe the problem in a sentence or two. Claude suggests a domain and type, then scans existing initiatives and catalogue entries mapped to that domain.</p>`;
+  const long=(d.name+' '+d.problem).trim().length>=24;
+  if(!long&&!kwTerms([d.kw,d.name,d.problem].join(' ')).length)return `<p class="empty">Type a few keywords, or describe the problem in a sentence or two. Existing initiatives that match appear here, and Claude suggests a domain and type.</p>`;
+  if(!long)return kwResultsHtml(d,null,null);
   const c=draftCandidate(d);
   const txt=d.name+' '+d.problem+' '+d.outcome;
   const sg=suggestDomain(txt);
   const chosen=dcap(d);
   if(!c.rows.length&&!c.cons.length&&sg.type)c.rows=[{type:sg.type,dom:sg.dom,name:'',inp:'',out:''}];
-  const o=overlapCheck(c);
-  return overlapHtml(o,sg,chosen)+(sg.dom?`<p style="margin-top:10px"><button class="btn sm" type="button" data-a="catdom" data-v="${esc(sg.dom)}">See everything in ${esc(sg.dom)} in the Catalog</button></p>`:'')+reuseGate(strongMatch(o),d,S.errs.includes('reuse'));
+  const o=overlapCheck(c);const sm=strongMatch(o);
+  return kwResultsHtml(d,o,sm)+'<div style="margin-top:14px"></div>'+overlapHtml(o,sg,chosen)+(sg.dom?`<p style="margin-top:10px"><button class="btn sm" type="button" data-a="catdom" data-v="${esc(sg.dom)}">See everything in ${esc(sg.dom)} in the Catalog</button></p>`:'')+reuseGate(sm,d,S.errs.includes('reuse'));
 }
 function scanHtml(){
   const t=(S.scan.name+' '+S.scan.text).trim();
@@ -1855,7 +1965,7 @@ function regSection(p){
   if(!p.tagged||p.status==='Merged')return '';
   let h='<div class="block dsec"><h3>Exposure decision</h3>';
   const rows=(p.prov||[]).map((r,i)=>({r,i})).filter(x=>x.r.capId);
-  if(!rows.length)return h+'<p class="muted">This initiative has no reusable capability to expose. To register a tool for it, add a reusable capability to the initiative, or register a tool directly in the Capability registry.</p><div class="actrow" style="margin-top:8px"><button class="btn" type="button" data-a="edstart" data-id="'+p.id+'">Edit capabilities</button><button class="btn" type="button" data-a="toolnew">Register a tool directly</button></div></div>';
+  if(!rows.length)return h+'<p class="muted">This initiative has no reusable capability to expose. To register a tool for it, add a reusable capability to the initiative, or register a tool directly in the Capability registry.</p><div class="actrow" style="margin-top:8px"><button class="btn" type="button" data-a="edstart" data-id="'+p.id+'">Edit capabilities</button>'+(FEAT.tools?'<button class="btn" type="button" data-a="toolnew">Register a tool directly</button>':'')+'</div></div>';
   h+=rows.map(({r,i})=>{
     const c=capById(r.capId);const m=(p.reg||[]).find(x=>x.capId===r.capId);
     const ms=(p.reg||[]).filter(x=>x.capId===r.capId);const done=ms.map(m=>{const t=REG.tools.find(x=>x.id===m.toolId)||{};return m.action==='new'?'<span class="pill ok">Exposed as '+esc(xpOf(t))+': '+esc(t.id+' '+t.name)+'</span>':m.action==='reuse'?'<span class="pill info">Reuses '+esc(t.id+' '+t.name)+'</span>':'<span class="pill mute">Not exposed</span>'}).join(' ');
@@ -1948,7 +2058,7 @@ function podPanel(){
 }
 function podStrip(){
   const pi=podInfo(),G=podGoals();const met=G.filter(g=>g.s==='ok').length,att=G.filter(g=>g.s==='warn').length;
-  return `<div class="start" style="margin-top:12px"><div><span class="pill ai">MCP Pod</span> ${esc(pi.text)}. ${met} of ${G.length} goals met, ${att} need attention.</div><button class="btn" type="button" data-a="gotab" data-v="tools">Open pod goals</button></div>`;
+  return `<div class="start" style="margin-top:12px"><div><span class="pill ai">MCP Pod</span> ${esc(pi.text)}. ${met} of ${G.length} goals met, ${att} need attention.</div>${FEAT.tools?`<button class="btn" type="button" data-a="gotab" data-v="tools">Open pod goals</button>`:''}</div>`;
 }
 /* ---------- Golden MCP template: self-serve a custom server from catalogue tools ---------- */
 /* Governance defaults come from the pod brief (compliance-native access). Exact controls, auth and gateway design are for the pod, platform and InfoSec to define. */
@@ -2278,10 +2388,16 @@ function catalogueBody(){
    <div id="clist">${capRows(capList(),MATCLS)}</div>
   </div>`;
 }
+/* The on/off switch for the tools view. Shown to the admin (or to anyone when the page runs on its own, without the server). */
+function featSwitch(){
+  if(LIVE.on&&ME.role!=='admin')return '';
+  return `<div class="muted" style="display:flex;align-items:center;gap:10px;margin:6px 0 10px"><button type="button" role="switch" aria-checked="${FEAT.tools}" aria-label="Show MCP tools" data-a="feattools" style="width:40px;height:22px;border-radius:11px;border:1px solid var(--line);background:${FEAT.tools?'var(--brand,#1F3A5F)':'#cdd5de'};position:relative;cursor:pointer;padding:0"><span style="position:absolute;top:2px;left:${FEAT.tools?'20px':'2px'};width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s"></span></button><span>MCP tools: <b>${FEAT.tools?'On':'Off'}</b>${FEAT.tools?'':' (hidden for now; turn on to show the Tools tab and tool actions)'}</span></div>`;
+}
 function registryPage(){
-  const tab=S.regTab==='tools'?'tools':'caps';
-  return `${header('Capability registry','Reusable AI capabilities, and the tools that expose them (as MCP, API, agent or library), in one place.')}
-  <div class="toggle" role="group" aria-label="Registry view"><button type="button" data-a="regtab" data-v="caps" aria-pressed="${tab==='caps'}">Capabilities (${liveCaps().length})</button><button type="button" data-a="regtab" data-v="tools" aria-pressed="${tab==='tools'}">Tools (${REG.tools.length})</button></div>
+  const tab=FEAT.tools&&S.regTab==='tools'?'tools':'caps';
+  return `${header('Capability registry',FEAT.tools?'Reusable AI capabilities, and the tools that expose them (as MCP, API, agent or library), in one place.':'Reusable AI capabilities in one place.')}
+  ${featSwitch()}
+  <div class="toggle" role="group" aria-label="Registry view"><button type="button" data-a="regtab" data-v="caps" aria-pressed="${tab==='caps'}">Capabilities (${liveCaps().length})</button>${FEAT.tools?`<button type="button" data-a="regtab" data-v="tools" aria-pressed="${tab==='tools'}">Tools (${REG.tools.length})</button>`:''}</div>
   <div style="margin-top:14px">${tab==='tools'?registryBody():catalogueBody()}</div>`;
 }
 function portfolio(){
@@ -2599,7 +2715,7 @@ function livePoll(force){
   if(!LIVE.on||LIVE.busy)return;
   fetch('/api/meta').then(r=>r.json()).then(m=>{
     const changed=m.rev>LIVE.rev||JSON.stringify(m.agent)!==JSON.stringify(LIVE.meta.agent)||force;
-    LIVE.meta=m;
+    LIVE.meta=m;applySettings(m.settings);
     const ae=document.activeElement;const typing=ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName||'');
     if(m.rev>LIVE.rev){
       return fetch('/api/state').then(r=>r.json()).then(res=>{LIVE.rev=res.rev;liveMerge(res.state);if(!typing)render()});
@@ -2670,6 +2786,7 @@ function accessView(){
   return `${header('Access','You are the admin. Anyone can view without signing in. Add, Edit and Delete work only for people you give a key and permissions to.')}
   ${key}
   ${ssoBlock()}
+  <div class="block"><h2>Features</h2><p class="sub">Switch parts of the dashboard on or off for everyone.</p>${featSwitch()}</div>
   ${sessBlock()}
   ${reqBlock()}
   <div class="block"><h2>Give someone access</h2><p class="sub">Add lets them submit new items. Edit lets them change existing items, including approving and answering requests. Delete lets them remove items. Their key is created when you save.</p>
@@ -2699,7 +2816,7 @@ window.__hub_access={accessBar,accessView};
 function liveInit(){
   if(!LIVE.on)return;
   const st=window.__STATE__;
-  if(st){applyState(st.state);LIVE.rev=st.rev;LIVE.meta=st.meta||LIVE.meta;LIVE.findings=st.findings||[]}
+  if(st){applyState(st.state);LIVE.rev=st.rev;LIVE.meta=st.meta||LIVE.meta;applySettings((st.meta||{}).settings);LIVE.findings=st.findings||[]}
   takeSnap();
   let u='';try{u=localStorage.getItem('hubUser')||''}catch(e){}
   window.__USER__=ME.role==='user'?ME.name:u;
@@ -2708,7 +2825,7 @@ function liveInit(){
   const r0=render;render=function(){r0();liveSaveSoon()};
   setInterval(()=>livePoll(false),20000);setTimeout(()=>livePoll(false),1500);
 }
-window.__hub={S,P,CAPS,TAX,REG,TYPE_INFO,EVENTS,DOMAINS,applyState,exportState,setToday,syncDomains,overlapCheck,candidateOf,flagsFromOverlap,scanSummary,suggestDomain,domainsOf,domainStats,active,byId,capById,regNeeded,regDone,toolFor,toolState,wfAt,primaryDom,decide,liveCaps,sim,domOfType,openFlags,logIt,stateByStage,csRank,toolName,LIVE,liveSave,livePoll,liveDiff,liveMerge,render,go,submitDraft,emptyDraft,addConductExample,demoSection,bizDays,podInfo,podGoals,svClock,toolPairs,createServer,POD,serverTools,serverDomains,serversOfTool,GOLDEN,manifestDraft,newSf,addMcpReuseExample,LIVE,clashPanel,clashAct,takeSnap,catalogEntries,catalogView,catalogBody,registerTool,regMap,toolsFor,commonByTrack,confirmCommon,commonView,commonFlow,needsOf,saveAct,newAct,extResp,xpOf,mfFromForm,tfDerived,mfMissing,mfDrift,mfSet,mfApprove,mfImport,approvalPath,lintTool,toolHash,descHash,confCount,confOf,confSet,decSet,standardView,mcpServers,CONF,GA_GATE,strongMatch,reuseOk,intakeStats,toolIntake,tfOverlap,frameworkView};
+window.__hub={kwTerms,kwSearch,kwSearchAll,kwMark,kwMerge,kwResultsHtml,selBoxHtml,selPick,selClear,selNone,selWhy,checkHtml,FEAT,setFeatures,applySettings,S,P,CAPS,TAX,REG,TYPE_INFO,EVENTS,DOMAINS,applyState,exportState,setToday,syncDomains,overlapCheck,candidateOf,flagsFromOverlap,scanSummary,suggestDomain,domainsOf,domainStats,active,byId,capById,regNeeded,regDone,toolFor,toolState,wfAt,primaryDom,decide,liveCaps,sim,domOfType,openFlags,logIt,stateByStage,csRank,toolName,LIVE,liveSave,livePoll,liveDiff,liveMerge,render,go,submitDraft,emptyDraft,addConductExample,demoSection,bizDays,podInfo,podGoals,svClock,toolPairs,createServer,POD,serverTools,serverDomains,serversOfTool,GOLDEN,manifestDraft,newSf,addMcpReuseExample,LIVE,clashPanel,clashAct,takeSnap,catalogEntries,catalogView,catalogBody,registerTool,regMap,toolsFor,commonByTrack,confirmCommon,commonView,commonFlow,needsOf,saveAct,newAct,extResp,xpOf,mfFromForm,tfDerived,mfMissing,mfDrift,mfSet,mfApprove,mfImport,approvalPath,lintTool,toolHash,descHash,confCount,confOf,confSet,decSet,standardView,mcpServers,CONF,GA_GATE,strongMatch,reuseOk,intakeStats,toolIntake,tfOverlap,frameworkView};
 
 /* ---------- KPI tiles and drill-down views ---------- */
 const KPIS=[['total','Total initiatives'],['new','New in 30 days'],['risk','At risk and dependencies'],['dup','Potential duplicates and overlaps'],['reuse','Reuse opportunities'],['shared','Shared across tracks']];
@@ -2935,6 +3052,7 @@ function askSuggestions(){
 
 /* ---------- render ---------- */
 function render(){
+  if(!FEAT.tools&&S.regTab==='tools')S.regTab='caps';
   syncDomains();
   renderNav();
   const v=S.view;
@@ -2970,6 +3088,9 @@ document.addEventListener('click',e=>{
   else if(a==='resubmit'){const p=byId(t.dataset.id);p.status='Awaiting review';p.stage=0;logIt(p,'Resubmitted for review',p.init);render();toast(p.id+' resubmitted to the review queue.')}
   else if(a==='import')toast('Import reads the SharePoint register list and maps all 13 columns (sample only)');
   else if(a==='csv'){const txt=csvText();try{navigator.clipboard.writeText(txt).then(()=>toast('Register copied as CSV ('+filtered().length+' rows)'),()=>toast('Copy was blocked by the browser'))}catch(_){toast('Copy was blocked by the browser')}}
+  else if(a==='selpick')selPick(t.dataset.id,t.dataset.m,t.dataset.s);
+  else if(a==='selclear')selClear();
+  else if(a==='selnone')selNone();
   else if(a==='sample'){sampleDraft();S.errs=[];render()}
   else if(a==='resetdraft'){S.draft=emptyDraft();S.errs=[];render()}
   else if(a==='submit')submitDraft();
@@ -3014,6 +3135,7 @@ document.addEventListener('click',e=>{
   else if(a==='edsave')saveEdit();
   else if(a==='edcancel'){S.edit=null;render()}
   else if(a==='regtab'){S.regTab=t.dataset.v;render()}
+  else if(a==='feattools'){const on=!FEAT.tools;if(LIVE.on){acPost('/api/admin/settings',{showTools:on}).then(j=>{applySettings(j.settings);render();toast(on?'MCP tools are now shown.':'MCP tools are now hidden.')}).catch(e=>toast(String(e.message||e)))}else{FEAT.tools=on;render()}}
   else if(a==='gotab'){S.regTab=t.dataset.v;go('registry')}
   else if(a==='domsel'){S.dv=t.dataset.v;render()}
   else if(a==='usesuggest'){const ty=t.dataset.t;let r=S.draft.prov.find(x=>!x.type);if(!r){r=newProv();S.draft.prov.push(r)}r.type=ty;r.dom=domOfType(ty);render()}
@@ -3052,7 +3174,7 @@ document.addEventListener('input',e=>{
   if(t.dataset&&t.dataset.scan){S.scan[t.dataset.scan]=t.value;const r=$('#scanres');if(r)r.innerHTML=scanHtml();return}
   if(t.dataset&&t.dataset.pr!==undefined){if(t.tagName!=='SELECT')provSet(t);return}
   if(t.id==='fq'){S.f.q=t.value;$('#tbody').innerHTML=rows();$('#count').textContent=filtered().length+' of '+P.length+' initiatives'}
-  else if(t.dataset&&t.dataset.d){S.draft[t.dataset.d]=t.value;if(['name','problem','outcome','cap'].includes(t.dataset.d))$('#check').innerHTML=checkHtml()}
+  else if(t.dataset&&t.dataset.d){S.draft[t.dataset.d]=t.value;if(['name','problem','outcome','cap','kw'].includes(t.dataset.d))$('#check').innerHTML=checkHtml()}
   else if(t.id==='cq'){S.capQ=t.value;$('#clist').innerHTML=capRows(capList(),MATCLS)}
   else if(t.dataset&&t.dataset.ct==='q'){S.ctq=t.value;$('#ctbody').innerHTML=catalogBody()}
 });

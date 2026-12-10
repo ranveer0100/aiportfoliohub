@@ -35,6 +35,8 @@ class Engine {
     new vm.Script(script, { filename: 'dashboard.js' }).runInContext(this.ctx);
     this.hub = win.__hub;
   }
+  /** Feature switches the dashboard code reads (for example whether tools are shown). */
+  setFeatures(f) { this.win.__hub.setFeatures(f); }
   load(state, today) { this.hub.setToday(today); this.hub.applyState(JSON.parse(JSON.stringify(state))); }
   dump() { return this.hub.exportState(); }
   seed() { return this.hub.exportState(); }

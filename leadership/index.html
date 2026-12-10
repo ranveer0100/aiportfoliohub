@@ -130,11 +130,23 @@ function reuseHtml(rm){
   if(!rm.rows.length)return h+'<div class="card" style="margin-top:16px"><div class="empty">No reusable capabilities recorded yet.</div></div>';
   return h+`<div class="card" style="margin-top:16px"><table><thead><tr><th>Capability</th><th>From initiative</th><th>Domain</th><th>State</th><th>Adoption by track</th><th>Used by</th></tr></thead><tbody>`+rm.rows.map(r=>`<tr><td><b>${esc(r.cap.name)}</b><div class="id">${esc(r.cap.id)} · ${esc(r.cap.cat||'')} · ${esc(r.cap.mat||'')}${r.tools.length?' · '+r.tools.length+' registered tool'+(r.tools.length===1?'':'s'):''}</div></td><td>${esc(r.src.name)}<div class="id">${esc(r.src.id)} · ${esc(r.src.track||'')}</div></td><td>${esc(r.cap.dom||'Not mapped')}</td><td><span class="pill ${r.cap.state==='Published'?'ok':'warn'}">${esc(r.cap.state||'')}</span></td><td>${r.adoption.length?r.adoption.map(a=>`<span class="chip">${esc(a[0])}: ${esc(a[1])}</span>`).join(''):'<span class="id">none recorded</span>'}</td><td>${r.consumers.length?r.consumers.map(esc).join(', '):'<span class="id">none recorded</span>'}</td></tr>`).join('')+'</tbody></table></div><p class="legend">Before building something similar, check here and reuse or extend it. Adoption comes from the capability catalogue and is only as current as its owners keep it.</p>';
 }
-window.__lead={model,filtered,rowsHtml,tilesHtml,timeline,axis,depModel,depHtml,reuseModel,reuseHtml};
+/** Initiatives submitted as a reuse or extension of another initiative, with the scope, capabilities and value they declared. */
+function reqModel(state){
+  const by=new Map((state.P||[]).map(p=>[p.id,p]));
+  const rows=(state.P||[]).filter(p=>p.reuse&&/^(Reuse|Extend)/.test(p.reuse.decision||'')&&p.reuse.kind==='initiative'&&p.status!=='Merged'&&p.status!=='draft')
+    .map(p=>({p,parent:by.get(p.reuse.ref)||null,r:p.reuse}));
+  return {rows,sum:{total:rows.length,extend:rows.filter(x=>/^Extend/.test(x.r.decision)).length,reuse:rows.filter(x=>/^Reuse/.test(x.r.decision)).length}};
+}
+function reqHtml(rq){
+  const head='<h3 style="margin:22px 0 8px;font-size:15px">Reuse and extension requests</h3>';
+  if(!rq.rows.length)return head+'<div class="card"><div class="empty">No initiative has been submitted as a reuse or extension yet.</div></div>';
+  return head+`<div class="card"><table><thead><tr><th>Request</th><th>Builds on</th><th>Type</th><th>Additional scope</th><th>Additional capabilities</th><th>Incremental value</th></tr></thead><tbody>`+rq.rows.map(x=>`<tr><td><b>${esc(x.p.id)}</b> ${esc(x.p.name)}<div class="id">${esc(x.p.track||'')} · ${esc(x.p.status||'')}</div></td><td>${esc(x.r.ref)} ${esc(x.parent?x.parent.name:(x.r.name||''))}${x.parent?`<div class="id">${esc(x.parent.status||'')}</div>`:'<div class="id">not found</div>'}</td><td>${/^Extend/.test(x.r.decision)?'Extend':'Reuse'}</td><td>${esc(x.r.scope||'')}</td><td>${esc(x.r.capabilities||'')}</td><td>${esc(x.r.value||'')}</td></tr>`).join('')+'</tbody></table></div>';
+}
+window.__lead={model,filtered,rowsHtml,tilesHtml,timeline,axis,depModel,depHtml,reuseModel,reuseHtml,reqModel,reqHtml};
 if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('rows')){
   const $=id=>document.getElementById(id);let M=null,OPEN=null;const F={track:'',status:'',risk:false,q:''};
   let RAW=null;const draw=()=>{$('tiles').innerHTML=tilesHtml(M.sum);$('rows').innerHTML=rowsHtml(M,filtered(M,F),OPEN);$('axis').innerHTML=axis(M)};
-  const tab=t=>{document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['time','dep','reuse'].forEach(x=>$('v-'+x).hidden=x!==t);$('legend').hidden=t!=='time';if(t==='dep')$('v-dep').innerHTML=depHtml(depModel(RAW,''));if(t==='reuse')$('v-reuse').innerHTML=reuseHtml(reuseModel(RAW));if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)};
+  const tab=t=>{document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['time','dep','reuse'].forEach(x=>$('v-'+x).hidden=x!==t);$('legend').hidden=t!=='time';if(t==='dep')$('v-dep').innerHTML=depHtml(depModel(RAW,''));if(t==='reuse')$('v-reuse').innerHTML=reuseHtml(reuseModel(RAW))+reqHtml(reqModel(RAW));if(location.hash!=='#'+t)history.replaceState(null,'','#'+t)};
   document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)});
   fetch('/api/state',{credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
     const today=new Date().toISOString().slice(0,10);RAW=j.state;M=model(j.state,today);

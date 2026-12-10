@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { Engine } from './engine.ts';
 import { similar } from './similar.ts';
+import { searchAll, describeInitiative } from './search.ts';
 import * as sso from './sso.ts';
 import { unsafe } from './sanitize.ts';
 import { roleFromGroups, permsFor, denied, stampOwner, ROLE_LABEL } from './roles.ts';
@@ -102,7 +103,8 @@ function persist(): Promise<void> {
   chain = chain.then(() => store.save(data)).then(() => { lastSaveOk = true; }).catch((e) => { lastSaveOk = false; saveFailures++; lastSaveError = String(e && e.message || e).slice(0, 200); log({ msg: 'save failed', err: lastSaveError }); });
   return chain;
 }
-const meta = () => agent.meta(data, cfg);
+const showTools = () => (data.settings && typeof data.settings.showTools === 'boolean' ? data.settings.showTools : cfg.SHOW_TOOLS);
+const meta = () => Object.assign(agent.meta(data, cfg), { settings: { showTools: showTools() } });
 /* Creator emails are used on the server to decide who owns an item; they are not sent to browsers. */
 const noCb = (k: string, v: unknown) => (k === '_cb' ? undefined : v);
 const viewState = () => JSON.parse(JSON.stringify(data.state, noCb));
@@ -130,6 +132,7 @@ function runAgent() {
   running = true;
   try {
     const prev = JSON.parse(JSON.stringify(data.state));
+    engine.setFeatures({ tools: showTools() });
     const r = agent.run(engine, data, cfg, today());
     if (r.mutated) { data.rev += 1; stampDiff(prev, r.state, data.rev, 'agent'); data.state = r.state; }
     agentRunAt = Date.now();
@@ -280,6 +283,12 @@ const server = http.createServer(async (req, res) => {
           data.users.push(u); audit(actor(me), 'Created access for ' + name + ' (' + Object.keys(u.perms).filter((k) => u.perms[k]).join(', ') + ')', [u.id]); await persist();
           return send(res, 200, { user: pubUser(u), key });
         }
+        if (p === '/api/admin/settings') {
+          if (typeof b.showTools !== 'boolean') return send(res, 400, { error: 'showTools must be true or false' });
+          data.settings = Object.assign({}, data.settings, { showTools: b.showTools });
+          audit(actor(me), (b.showTools ? 'Turned on' : 'Turned off') + ' the MCP tools view in the capability registry'); await persist();
+          return send(res, 200, { settings: { showTools: showTools() } });
+        }
         if (p === '/api/admin/sessions/revoke') {
           if (b.all) { data.sessionEpoch = (data.sessionEpoch || 0) + 1; audit(actor(me), 'Signed everyone out (all sessions ended)'); await persist(); return send(res, 200, { ok: true, all: true }); }
           const em = String(b.email || '').trim().toLowerCase(); if (!em || !em.includes('@')) return send(res, 400, { error: 'Enter the person\'s email address' });
@@ -335,10 +344,19 @@ const server = http.createServer(async (req, res) => {
         sendWebhook('AI Portfolio Hub: access request ' + r.id + ' from ' + r.name + ' (' + r.team + '), wants ' + permList(r.perms) + '. Reason: ' + r.reason + '. Review it on the Access page' + (cfg.PUBLIC_URL ? ': ' + cfg.PUBLIC_URL.replace(/\/$/, '') + '/legacy#access' : '.'));
         return send(res, 200, { id: r.id, message: 'Request ' + r.id + ' sent. The admin will contact you with a key if it is approved.' });
       }
+      if (p === '/api/search') {
+        let b: any; try { b = JSON.parse(await readBody(req, 8 * 1024)); } catch (e: any) { return send(res, e.code === 413 ? 413 : 400, { error: 'bad body' }); }
+        if (similarLimited(clientIp(req, cfg.TRUST_PROXY))) return send(res, 429, { error: 'Too many searches. Wait a moment.' });
+        return send(res, 200, searchAll(data.state, [String(b.q || '').slice(0, 300), String(b.more || '').slice(0, 600)].filter((x) => x.trim())));
+      }
       if (p === '/api/similar') {
         if (similarLimited(clientIp(req, cfg.TRUST_PROXY))) return send(res, 429, { error: 'Too many searches. Wait a moment.' });
         let b: any; try { b = JSON.parse(await readBody(req, 64 * 1024)); } catch (e: any) { return send(res, e.code === 413 ? 413 : 400, { error: 'bad body' }); }
-        return send(res, 200, similar(engine, data.state, today(), b.name, b.text));
+        engine.setFeatures({ tools: showTools() });
+        const sr = similar(engine, data.state, today(), b.name, b.text);
+        if (sr && sr.ready && !showTools()) { sr.registry = []; if (sr.strong && sr.strong.kind === 'tool') sr.strong = null; }
+        if (sr && sr.ready) { sr.details = {}; for (const m of ([] as any[]).concat(sr.same, sr.peers, sr.adjacent, sr.wording)) { const pp = data.state.P.find((x: any) => x.id === m.id); if (pp && !sr.details[m.id]) sr.details[m.id] = describeInitiative(data.state, pp); } }
+        return send(res, 200, sr);
       }
       if (p === '/api/patch') {
         if (patchLimited(me.email || me.name || clientIp(req, cfg.TRUST_PROXY))) return send(res, 429, { error: 'Too many saves. Wait a moment.' });

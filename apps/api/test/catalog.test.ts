@@ -10,8 +10,8 @@ function loaded() {
   e.load(e.seed(), '2026-11-12'); e.hub.addConductExample(); e.hub.addMcpReuseExample();
   return e;
 }
-test('catalog includes all three kinds, each with a domain or "Not mapped"', () => {
-  const e = loaded(), L = e.hub.catalogEntries();
+test('catalog includes all three kinds (tools switched on), each with a domain or "Not mapped"', () => {
+  const e = loaded(); e.hub.setFeatures({ tools: true }); const L = e.hub.catalogEntries();
   const kinds = new Set(L.map((x: any) => x.kind));
   assert.ok(kinds.has('Initiative') && kinds.has('Capability') && kinds.has('Tool'));
   L.forEach((x: any) => { assert.ok(x.id && x.name); assert.ok(typeof x.dom === 'string' && x.dom.length); });

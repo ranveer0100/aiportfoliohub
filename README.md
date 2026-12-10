@@ -109,6 +109,7 @@ Node 22.18+ (runs the TypeScript sources directly and has built-in SQLite). The 
 | OKTA_ISSUER, OKTA_CLIENT_ID, OKTA_CLIENT_SECRET | empty | Okta sign-in; see Okta sign-in and roles |
 | OKTA_GROUP_ADMIN, OKTA_GROUP_REVIEWER, OKTA_GROUP_CONTRIBUTOR | empty | Okta group names for each role (comma separated allowed) |
 | PERSONAL_KEYS | true | false retires personal access keys |
+| SHOW_TOOLS | false | Starting value for showing MCP tools in the Capability registry. The admin switch overrides it |
 | UI | dashboard | `dashboard` serves the main dashboard at `/`. `react` serves the unfinished React app (needs `npm run build`) |
 | TRUST_PROXY | false | Set true behind a load balancer (AWS ALB) so the login throttle uses the real client address |
 | SEED | empty | `sample` loads demo data; `conduct` loads only the Conduct Reporting MCP worked example; `mcp` loads that plus the MCP reuse example (Conduct and Cognition contribute, PA, CR&A and EA reuse) |
@@ -145,6 +146,10 @@ A separate read-only page at `/leadership` shows every active AI initiative with
 `/leadership` has three tabs: Timeline, Dependencies (recorded dependencies linked to initiatives or capabilities, with concerns such as an at-risk or late upstream) and Reusable initiatives (capabilities that came from initiatives, with adoption by track).
 
 `/submit` is a separate submission page. As the person describes the idea it calls `POST /api/similar`, which runs the main dashboard's own matching rules against the stored data (read-only). A close match (initiative 75%+, tool 60%+, starting values) requires the person to choose Reuse, Extend or Build new with a reason before submitting. The record is saved through the normal `/api/patch` route, so it needs an access key with Add permission and appears in the main dashboard's review queue as Awaiting review. It has no capability stubs or provides/consumes detail; the board completes those. The main dashboard file is unchanged.
+
+**Keyword search and reuse/extend on `/submit`.** Step 1 is a keyword box. As the person types (and as they fill the name and problem), the page calls `POST /api/search` (keyword scoring over name, capabilities, domain, problem and outcome; word-start matching; merged and draft initiatives excluded; weak matches under 25% dropped) and `POST /api/similar` (the overlap rules), then merges both into one list, best first, with the typed keywords highlighted. Each result has **Reuse this** and **Extend this** buttons. Choosing one opens fields for the additional scope, additional capabilities and incremental value (Extend needs all three; Reuse needs scope and value), which are saved on the new record as `reuse.scope`, `reuse.capabilities`, `reuse.value` with a readable summary in `reuse.why`, plus a dependency line and a `related` link. **None of these fit** continues as a new initiative; if a strong match exists the person must then give a reason. The leadership view's Reusable initiatives tab lists these requests. Both search endpoints are read-only, rate-limited, and keyword-based, so they will not catch a similar idea described in very different words.
+
+**The same keyword search on the main dashboard.** The dashboard's own Submit form (`Submit an AI initiative`) now has the same keyword box, merged results with highlighting, Reuse this / Extend this buttons, and the additional scope, capabilities and incremental value fields. It runs in the browser against the data already loaded (`kwSearch` in `legacy/index.html` mirrors `apps/api/src/search.ts`; a test checks they give identical answers). The keyword box and the written description are scored separately, so a long description does not hide a keyword match. Choosing an initiative replaces the old "Reuse decision needed" box; "None of these fit" falls back to it. The form still requires the capability section, because that describes what the initiative provides or consumes. Reuse and extend decisions are saved as `Reuse as is` and `Extend the existing work` on both pages, so the dashboard's reuse counts include them.
 
 ### Access requests
 
@@ -184,3 +189,7 @@ Still open, to decide before go-live:
 - Server port 8080 must accept traffic from the load balancer only, and port 80 on the load balancer should redirect to 443. These are infrastructure settings the Hub cannot enforce.
 - The pending-request cap (100) can still be filled by several addresses; the admin can reject them from the Access page.
 - Nothing here replaces an independent security test.
+
+## MCP tools switch
+
+The Tools tab of the Capability registry, the tool rows in the Catalog, the tool buttons on other pages, and tool matches in the similarity search are hidden by default. An admin turns them on with the **MCP tools** switch on the Capability registry page or in the Features block on the Access page. The setting is saved with the data, applies to everyone, is written to the activity log, and survives restarts. `SHOW_TOOLS=true` sets the starting value on a new install. The tool data itself is kept while hidden, and the agent's tool checks keep running.

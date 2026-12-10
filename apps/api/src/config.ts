@@ -26,6 +26,7 @@ export const cfg = {
   BACKUP_COPY_DIR: process.env.BACKUP_COPY_DIR || '',        // optional second copy of each daily backup (another disk or a mounted share)
   DATABASE_URL: process.env.DATABASE_URL || '',            // used when STORE=postgres
   PGSSL: process.env.PGSSL === 'true',
+  SHOW_TOOLS: process.env.SHOW_TOOLS === 'true',             // starting value for showing MCP tools in the registry; the admin toggle overrides it
   UI: process.env.UI || 'dashboard',                         // dashboard (default) serves the main dashboard at /. react serves the unfinished React app instead
   WEB_DIST: process.env.WEB_DIST || path.join(ROOT, 'apps', 'web', 'dist'),   // built React app; when absent the legacy dashboard is served at /
   SEED: process.env.SEED || 'empty',                       // empty | sample

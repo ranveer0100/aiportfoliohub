@@ -86,6 +86,23 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
     r = await s.call('POST', '/api/patch', { base: st1.rev, up: { P: [item] }, del: {}, bases: {}, who: 'A' });
     ok(r.status === 200 && r.json.state.P.some((p) => p.id === item.id && p.status === 'Awaiting review'), 'an initiative submitted from the separate /submit page is accepted and stored');
     ok((await s.call('POST', '/api/patch', { base: r.json.rev, up: { P: [{ ...item, id: 'AI-9999' }] }, del: {}, bases: {}, who: 'A' })).status === 200, 'and a second one is accepted too');
+    /* ---- keyword search and select-to-extend ---- */
+    const ks = await s.call('POST', '/api/search', { q: 'conversation archive search' });
+    ok(ks.status === 200 && Array.isArray(ks.json.hits) && ks.json.hits.length > 0 && ks.json.terms.includes('archive'), '/api/search returns keyword matches');
+    ok(ks.json.hits.every((h) => h.score >= 25 && h.matched.length > 0 && !('_cb' in h)), 'search hits are scored, say what matched, and carry no creator email');
+    ok((await s.call('POST', '/api/search', { q: 'zzqx' })).json.hits.length === 0, 'a query that matches nothing returns no hits');
+    ok((await s.call('POST', '/api/search', { q: 'conversation archive', more: 'Payroll onboarding holidays workflow involving many unrelated words about something very different' })).json.hits.some((h) => h.matched.length > 0), 'the keyword box and the description are scored separately');
+    const top = ks.json.hits[0];
+    const sim2 = (await s.call('POST', '/api/similar', { name: 'Archive search for Legal', text: 'Conversation archive search with citations for the Legal department, using approved records only.' })).json;
+    ok(sim2.details && Object.keys(sim2.details).length > 0 && Object.values(sim2.details).every((d) => d.id && 'problem' in d), '/api/similar returns a description for each match');
+    const st2 = (await s.call('GET', '/api/state')).json;
+    const ext = w.__submit.buildInitiative({ name: 'Archive search for Legal', problem: 'Legal needs the same search over its own archive.', outcome: '', track: 'Fabric', dept: 'Legal', init: 'A', biz: 'B', target: '2027-03-01', deps: '' }, sim2, st2.state, '2026-11-24', null,
+      { id: top.id, name: top.name, score: top.score, mode: 'Extend', scope: 'Add the Legal archive as a source.', capabilities: 'Legal-hold filtering of results.', value: 'Legal stops running a second search tool.' });
+    r = await s.call('POST', '/api/patch', { base: st2.rev, up: { P: [ext] }, del: {}, bases: {}, who: 'A' });
+    const saved = r.json.state && r.json.state.P.find((x) => x.id === ext.id);
+    ok(r.status === 200 && saved && saved.reuse.decision === 'Extend the existing work' && saved.reuse.ref === top.id && /Additional scope: Add the Legal archive/.test(saved.reuse.why) && saved.reuse.value && saved.status === 'Awaiting review', 'an extension chosen from the search results is saved with its scope, capabilities and value');
+    const bad = { ...ext, id: 'AI-9998', reuse: { ...ext.reuse, scope: '<script>1</script>' } };
+    ok((await s.call('POST', '/api/patch', { base: r.json.rev, up: { P: [bad] }, del: {}, bases: {}, who: 'A' })).status === 400, 'script text in the declared scope is rejected');
   }
   let p = null; for (let i = 0; i < 30 && !(p && p.agent); i++) { await sleep(300); p = (await s.call('GET', '/api/state')).json.state.P.find((x) => x.id === sub.id); }
   ok(p && p.agent && /reuse|merge/i.test(p.agent.recommendation), 'agent triaged it: ' + (p && p.agent && p.agent.recommendation));
@@ -297,7 +314,7 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
 
   /* intake framework: reuse gate and coverage (engine only) */
   {
-    const e2 = new Engine(LEGACY); const H = e2.hub;
+    const e2 = new Engine(LEGACY); const H = e2.hub; e2.setFeatures({ tools: true });
     e2.load(eng.seed(), '2026-11-02'); H.addConductExample();
     const o = H.overlapCheck({ self: null, name: 'Conduct alert and policy-hit reporting', problem: 'Report alerts and policy hits by policy and queue as a table and chart', outcome: '', cons: [], rows: [{ type: 'Compliance Reporting', dom: 'Behavior Risk', name: '', inp: '', out: '' }] });
     const m = H.strongMatch(o);
@@ -328,7 +345,7 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
 
   /* MCP standard: checklist, manifest, approval and drift (engine only) */
   {
-    const e3 = new Engine(LEGACY); const H = e3.hub;
+    const e3 = new Engine(LEGACY); const H = e3.hub; e3.setFeatures({ tools: true });
     e3.load(eng.seed(), '2026-11-02'); H.addConductExample();
     const cra = H.REG.servers[0], cc = H.confCount(cra);
     ok(H.CONF.length === 49 && cc.counts.Met === 24 && cc.counts.Gap === 17 && cc.closed === 25, 'standard: CR&A seeded from the draft (49 checks, 24 Met, 17 Gap)');
@@ -353,7 +370,7 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
 
   /* generic flow: several exposures per capability, common capabilities inferred from tracks */
   {
-    const e4 = new Engine(LEGACY); const H = e4.hub;
+    const e4 = new Engine(LEGACY); const H = e4.hub; e4.setFeatures({ tools: true });
     e4.load(eng.seed(), '2026-11-02'); H.addConductExample();
     const base = H.P.find((x) => /Conduct Reporting MCP/.test(x.name)), cap = H.REG.tools[0].capId;
     ok(H.commonByTrack().every((r) => r.nTracks < 2), 'common: one track alone is not common');
@@ -407,6 +424,25 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
     const q2 = start({ DATA_DIR: rd, API_TOKEN: TOKEN, SEED: 'sample' }); await q2.ready;
     ok((await q2.call('GET', '/api/admin/users')).json.requests.length >= 2, 'requests survive a restart');
     await q2.stop();
+  }
+
+  /* ---- tools switch: hidden by default, admin can turn it on, it survives a restart ---- */
+  {
+    const td = tmp(); const t1 = start({ DATA_DIR: td, API_TOKEN: TOKEN, SEED: 'sample' }); await t1.ready;
+    let m = await t1.call('GET', '/api/meta'); ok(m.json.settings && m.json.settings.showTools === false, 'MCP tools are hidden by default');
+    const pg = await (await fetch(t1.base + '/')).text(); ok(/"showTools":false/.test(pg), 'the page is told that tools are hidden');
+    let r = await fetch(t1.base + '/api/admin/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ showTools: true }) }); ok(r.status === 401, 'a visitor cannot change the switch');
+    r = await t1.call('POST', '/api/admin/settings', { showTools: 'yes' }); ok(r.status === 400, 'only true or false is accepted');
+    r = await t1.call('POST', '/api/admin/settings', { showTools: true }); ok(r.status === 200 && r.json.settings.showTools === true, 'the admin can turn tools on');
+    m = await t1.call('GET', '/api/meta'); ok(m.json.settings.showTools === true, 'everyone then sees the new value');
+    ok(/Turned on the MCP tools view/.test(JSON.stringify((await t1.call('GET', '/api/admin/users')).json.audit)), 'the change is in the activity log');
+    await t1.stop();
+    const t2 = start({ DATA_DIR: td, API_TOKEN: TOKEN, SEED: 'sample' }); await t2.ready;
+    m = await t2.call('GET', '/api/meta'); ok(m.json.settings.showTools === true, 'the switch survives a restart');
+    await t2.stop();
+    const t3 = start({ DATA_DIR: tmp(), API_TOKEN: TOKEN, SEED: 'sample', SHOW_TOOLS: 'true' }); await t3.ready;
+    ok((await t3.call('GET', '/api/meta')).json.settings.showTools === true, 'SHOW_TOOLS sets the starting value');
+    await t3.stop();
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -5,106 +5,192 @@
 :root{--ink:#1b2a3a;--mut:#5d6b7a;--line:#dde3ea;--bg:#f6f8fa;--ok:#1f8a4c;--warn:#c27c0e;--bad:#c0392b;--info:#2a6fb0;--navy:#1F3A5F}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 header{background:var(--navy);color:#fff;padding:18px 28px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.85;font-size:13px}header a{color:#cfe0f5}
-main{max-width:1180px;margin:0 auto;padding:20px 28px 40px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
-@media(max-width:900px){main{grid-template-columns:1fr}}
-.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px}.card h2{margin:0 0 10px;font-size:15px}
+main{max-width:1020px;margin:0 auto;padding:20px 28px 40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}.card h2{margin:0 0 4px;font-size:16px}
+.step{color:var(--mut);font-size:12.5px;margin:0 0 10px}
 label{display:block;font-weight:600;font-size:12.5px;margin:10px 0 3px}label small{font-weight:400;color:var(--mut)}
-input,select,textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff}textarea{min-height:76px;resize:vertical}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.err{border-color:var(--bad)!important}
-button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+input,select,textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff}textarea{min-height:70px;resize:vertical}
+#kw{font-size:15px;padding:10px 12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.row2{grid-template-columns:1fr}}
+.err{border-color:var(--bad)!important}
+button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+button.ghost{background:#fff;color:var(--navy)}button.sm{padding:4px 10px;font-size:13px}
 .hint{color:var(--mut);font-size:12.5px}.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;color:#fff}.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}.info{background:var(--info)}
-.match{border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin:8px 0}.match b{display:block}.match .why{color:var(--mut);font-size:12.5px;margin-top:2px}
-.strong{border:2px solid var(--bad);background:#fdf3f2;border-radius:8px;padding:12px;margin-bottom:12px}
-.good{border:1px solid var(--ok);background:#f1faf4;border-radius:8px;padding:12px;margin-bottom:12px}
-h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:14px 0 4px}
-.radio{display:block;font-weight:400;margin:6px 0}.radio input{width:auto;margin-right:6px}
+.rc{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}.rc.dup{border-color:var(--bad);background:#fdf6f5}.rc.sel{border:2px solid var(--navy);background:#f1f6fb}
+.rc .t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.rc .t b{font-size:14.5px}.rc .m{color:var(--mut);font-size:12.5px;margin:2px 0 6px}.rc p{margin:4px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin:1px 3px 1px 0;font-size:12px;background:#fff}
+.why{font-size:12.5px;color:var(--mut);margin-top:4px}.acts{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+mark{background:#fff0b3;padding:0 1px;border-radius:2px}
+.banner{border:1px solid var(--warn);background:#fff8ea;border-radius:8px;padding:10px 12px;margin:10px 0}
+.banner.bad{border-color:var(--bad);background:#fdf3f2}.banner.ok{border-color:var(--ok);background:#f1faf4}
 #msg{margin-top:12px}.note{color:var(--mut);font-size:12px;margin-top:10px}
 </style></head><body>
-<header><h1>Submit an AI initiative</h1><p>Search first. The Hub looks for something similar that already exists and recommends reuse before you submit. <a href="/leadership">Leadership view</a></p></header>
+<header><h1>Submit an AI initiative</h1><p>Search first. The Hub looks for similar initiatives, you choose to reuse or extend one, and you submit new work only if nothing fits. <a href="/leadership">Leadership view</a></p></header>
 <main>
-<div class="card" id="form"><h2>About the initiative</h2>
+<section class="card"><h2>1. Is it already being done?</h2>
+<p class="step">Type a few keywords. Matches appear as you type, with the matching words highlighted.</p>
+<input id="kw" autocomplete="off" placeholder="For example: ticket triage, invoice extraction, meeting summary" aria-label="Search existing initiatives">
+<div id="results" aria-live="polite"><p class="hint" style="margin-top:12px">Start typing to see existing initiatives. You can also describe your idea in step 2, and the search will use that too.</p></div>
+</section>
+
+<section class="card" id="form"><h2>2. Describe your submission</h2>
+<p class="step" id="stepnote">If you selected an existing initiative above, tell us what you add. Otherwise this is a new initiative.</p>
+<div id="selbox"></div>
 <label for="name">Name *</label><input id="name" autocomplete="off">
 <label for="problem">Problem and what it would do * <small>(a sentence or two; the search uses this)</small></label><textarea id="problem"></textarea>
-<label for="outcome">Expected outcome *</label><input id="outcome">
+<label for="outcome">Expected outcome <small>(required for a new initiative)</small></label><input id="outcome">
 <div class="row2"><div><label for="track">Product track *</label><select id="track"></select></div><div><label for="dept">Department *</label><input id="dept"></div></div>
 <div class="row2"><div><label for="init">Initiative owner *</label><input id="init"></div><div><label for="biz">Business owner *</label><input id="biz"></div></div>
 <div class="row2"><div><label for="target">Target date *</label><input id="target" type="date"></div><div></div></div>
 <label for="deps">Depends on <small>(one per line, optional)</small></label><textarea id="deps"></textarea>
 <div id="keybox" hidden><label for="key">Access key <small>(you need Add permission to submit; ask the admin)</small></label><input id="key" type="password" autocomplete="off"></div>
-<div style="margin-top:14px"><button id="go" type="button">Submit initiative</button></div>
+<div style="margin-top:14px"><button id="go" type="button">Submit</button></div>
 <div id="msg" role="status"></div>
-<p class="note">Submitted initiatives go to the review board as "Awaiting review". The search matches keywords and declared types, not meaning, so read the suggestions before deciding.</p>
-</div>
-<div class="card"><h2>Already exists?</h2><div id="sim"><p class="hint">Start describing the idea. Matches appear here as you type.</p></div></div>
+<p class="note">Submitted work goes to the review board as "Awaiting review". The search matches keywords and declared types, not meaning, so read the matches before deciding.</p>
+</section>
 </main>
 <script>
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* Pure helpers (also used by the tests). */
-function simHtml(r,decision){
-  if(!r||!r.ready)return '<p class="hint">Start describing the idea (a sentence or two). Matches appear here as you type.</p>';
-  const sg=r.suggestion||{},card=(m,k)=>`<div class="match"><b>${esc(m.id)} ${esc(m.name)} <span class="pill ${m.score>=r.gate.initiative?'bad':m.score>=50?'warn':'info'}">${m.score}%</span></b><div class="why">${esc(m.why||'')}</div></div>`;
-  let h='';
-  const s=r.strong;
-  if(s){h+=`<div class="strong"><b>Something very similar already exists: ${esc(s.ref)} ${esc(s.name)} (${s.score}%).</b><div class="hint" style="margin:4px 0 8px">Consider reusing or extending it instead of starting again. If you still submit, record your decision.</div>`+
-    [['Reuse','Reuse it as is'],['Extend','Extend it'],['Build new','Build new, and explain why']].map(([v,l])=>`<label class="radio"><input type="radio" name="dec" value="${v}"${decision&&decision.v===v?' checked':''}>${l}</label>`).join('')+
-    `<textarea id="why" placeholder="Why is a new initiative needed? (required for Build new)" ${decision&&decision.v==='Build new'?'':'hidden'}>${esc(decision&&decision.why||'')}</textarea></div>`}
-  else h+=`<div class="good"><b>No close match found.</b><div class="hint">Scanned ${r.scanned} initiatives, ${r.entries} catalogue entries and ${r.tools} registered tools. Check the lists below before you submit.</div></div>`;
-  h+=`<h3>Suggested domain</h3><p style="margin:2px 0">${sg.type?`<b>${esc(sg.dom||'Not mapped')}</b> · ${esc(sg.type)} · confidence ${esc(sg.conf)}`:'No existing type is close. This may be new.'}</p><div class="hint">${esc(sg.why||'')}</div>`;
-  const sec=(t,a,f)=>a&&a.length?`<h3>${t}</h3>`+a.map(f).join(''):'';
-  h+=sec('Same type, existing initiatives',r.same,card)+sec('Consume the same capability',r.peers,card)+sec('Same domain, different type',r.adjacent,card)+sec('Similar wording elsewhere',r.wording,card);
-  h+=sec('Reusable capabilities',r.caps,m=>`<div class="match"><b>${esc(m.id)} ${esc(m.name)} <span class="pill info">${m.score}%</span></b><div class="why">${esc(m.state||'')} catalogue entry of the same type.</div></div>`);
-  h+=sec('Registered tools you could use',r.registry,m=>`<div class="match"><b>${esc(m.name)} <span class="pill ${m.score>=r.gate.tool?'bad':'info'}">${m.score}%</span></b><div class="why">${esc(m.why||'')}</div></div>`);
+const STAGES=['Intake','Discovery','Approval','Development','Testing','Pilot','Production','Rollout','Scale'];
+const MIN=15;
+
+/* ---- pure helpers (the tests load these) ---- */
+/** Escapes text and wraps the typed keywords in <mark>. Works on the raw text so entities are never cut. */
+function mark(text,terms){
+  text=String(text==null?'':text);const ts=(terms||[]).map(t=>String(t).replace(/[^a-z0-9]/gi,'')).filter(t=>t.length>=3);
+  if(!ts.length)return esc(text);
+  const re=new RegExp('(^|[^a-z0-9])('+ts.join('|')+')[a-z0-9]*','gi');const spans=[];let m;
+  while((m=re.exec(text))){const s=m.index+m[1].length,e=m.index+m[0].length;if(e>s)spans.push([s,e]);if(m[0].length===0)re.lastIndex++}
+  let out='',at=0;spans.forEach(([s,e])=>{if(s<at)return;out+=esc(text.slice(at,s))+'<mark>'+esc(text.slice(s,e))+'</mark>';at=e});
+  return out+esc(text.slice(at));
+}
+/** One list from the keyword hits and the overlap scan, best first. */
+function mergeResults(kw,ov){
+  const map=new Map(),det=(ov&&ov.details)||{};
+  ((kw&&kw.hits)||[]).forEach(h=>map.set(h.id,Object.assign({},h,{kwScore:h.score,ovScore:0,why:''})));
+  if(ov&&ov.ready)['same','peers','adjacent','wording'].forEach(k=>(ov[k]||[]).forEach(m=>{
+    const e=map.get(m.id)||Object.assign({kwScore:0,matched:[]},det[m.id]||{id:m.id,name:m.name,capabilities:[],domains:[]});
+    e.ovScore=Math.max(e.ovScore||0,m.score);if(!e.why)e.why=m.why||'';map.set(m.id,e)}));
+  return [...map.values()].map(e=>Object.assign(e,{score:Math.max(e.kwScore||0,e.ovScore||0)})).sort((a,b)=>b.score-a.score||String(a.id).localeCompare(String(b.id))).slice(0,8);
+}
+function cardHtml(r,terms,sel,gate){
+  const dup=(r.ovScore||0)>=gate,chosen=sel&&sel.id===r.id;
+  const kws=(r.matched||[]).length?`Keywords matched: ${r.matched.map(esc).join(', ')}`:'';
+  const why=[r.why?esc(r.why):'',kws].filter(Boolean).join(' · ');
+  return `<div class="rc ${dup?'dup':''} ${chosen?'sel':''}" data-id="${esc(r.id)}"><div class="t"><b>${esc(r.id)} ${mark(r.name,terms)}</b><span class="pill ${r.score>=75?'bad':r.score>=50?'warn':'info'}">${r.score}% match</span>${dup?'<span class="pill bad">Possible duplicate</span>':''}${chosen?`<span class="pill ok">Selected to ${esc(sel.mode.toLowerCase())}</span>`:''}</div>
+  <div class="m">${[r.track,r.dept,r.owner?('owner '+r.owner):'',r.status,STAGES[r.stage]||'',r.target?('target '+r.target):''].filter(Boolean).map(esc).join(' · ')}</div>
+  ${r.problem?`<p>${mark(r.problem,terms)}</p>`:''}${r.outcome?`<p class="hint">Outcome: ${mark(r.outcome,terms)}</p>`:''}
+  ${(r.capabilities||[]).length?`<div>${r.capabilities.map(c=>`<span class="chip">${mark(c,terms)}</span>`).join('')}</div>`:''}
+  ${why?`<div class="why">${why}</div>`:''}
+  <div class="acts"><button type="button" class="sm" data-a="reuse" data-id="${esc(r.id)}">Reuse this</button><button type="button" class="sm" data-a="extend" data-id="${esc(r.id)}">Extend this</button>${chosen?'<button type="button" class="sm ghost" data-a="clear">Clear selection</button>':''}</div></div>`;
+}
+function resultsHtml(list,ctx){
+  const {terms,sel,strong,none,decision,gate}=Object.assign({terms:[],sel:null,strong:null,none:false,decision:null,gate:75},ctx||{});
+  if(!list.length)return `<div class="banner ok" style="margin-top:12px"><b>No similar initiative found.</b> Nothing existing matches these keywords, so you can continue to step 2 and submit a new initiative.</div><p class="hint">The search matches keywords, not meaning. Try different words if you expect something to exist.</p>`;
+  let h=list.map(r=>cardHtml(r,terms,sel,gate)).join('');
+  if(strong&&!sel)h=`<div class="banner bad" style="margin-top:12px"><b>Something very similar already exists: ${esc(strong.ref)} ${esc(strong.name)} (${strong.score}%).</b> Reuse or extend it with the buttons below. If it really does not fit, choose "None of these fit" and say why.</div>`+h;
+  else if(!sel)h=`<div class="banner" style="margin-top:12px"><b>${list.length} possible match${list.length===1?'':'es'}.</b> Review them. If one fits, reuse or extend it. If none do, continue as a new initiative.</div>`+h;
+  if(!sel)h+=`<div class="acts" style="margin-top:12px"><button type="button" class="ghost" data-a="none">None of these fit: continue as a new initiative</button></div>`;
+  if(none&&strong&&!sel)h+=`<label for="why" style="margin-top:12px">Why is a new initiative needed, given ${esc(strong.ref)}? *</label><textarea id="why" placeholder="What does this need that ${esc(strong.ref)} cannot do?">${esc(decision&&decision.why||'')}</textarea>`;
   return h;
 }
-function buildInitiative(f,r,state,today,decision){
+function selHtml(sel,name){
+  if(!sel)return '';
+  const ext=sel.mode==='Extend',lab=ext?'Extend':'Reuse';
+  return `<div class="banner ok"><b>You are choosing to ${lab.toLowerCase()} ${esc(sel.id)} ${esc(name||'')}.</b> The board will see this next to your submission.</div>
+  <label for="s-scope">${ext?'Additional scope *':'What you will reuse, and for whom *'} <small>at least ${MIN} characters</small></label><textarea id="s-scope">${esc(sel.scope||'')}</textarea>
+  <label for="s-caps">${ext?'Additional capabilities *':'Capabilities you will not need to build'} <small>${ext?'what it will be able to do that it cannot today':'optional'}</small></label><textarea id="s-caps">${esc(sel.capabilities||'')}</textarea>
+  <label for="s-value">Incremental value * <small>what this adds beyond what ${esc(sel.id)} already delivers</small></label><textarea id="s-value">${esc(sel.value||'')}</textarea>`;
+}
+function composeWhy(sel){return (sel.mode==='Extend'?'Additional scope: ':'Reuse: ')+(sel.scope||'').trim()+'. Capabilities: '+((sel.capabilities||'').trim()||'none added')+'. Incremental value: '+(sel.value||'').trim()+'.'}
+function buildInitiative(f,r,state,today,decision,sel){
   const n=Math.max(100,...(state.P||[]).map(p=>p.n||0))+1,s=r&&r.strong,sg=(r&&r.suggestion)||{};
   const deps=f.deps.split('\n').map(x=>x.trim()).filter(Boolean);
-  if(s&&decision&&(decision.v==='Reuse'||decision.v==='Extend'))deps.push(decision.v+'s '+s.name+' ('+s.ref+')');
+  let reuse,related=[];
+  if(sel){
+    deps.push((sel.mode==='Extend'?'Extends ':'Reuses ')+(sel.name||sel.id)+' ('+sel.id+')');related=[sel.id];
+    reuse={decision:sel.mode==='Extend'?'Extend the existing work':'Reuse as is',ref:sel.id,name:sel.name||'',score:sel.score||0,kind:'initiative',scope:(sel.scope||'').trim(),capabilities:(sel.capabilities||'').trim(),value:(sel.value||'').trim(),why:composeWhy(sel),at:today,by:f.init.trim()};
+  }else if(s&&decision){
+    if(decision.v==='Reuse'||decision.v==='Extend')deps.push(decision.v+'s '+s.name+' ('+s.ref+')');
+    reuse={decision:decision.v,why:decision.v==='Build new'?(decision.why||'').trim():'',ref:s.ref,name:s.name,score:s.score,kind:s.kind,at:today,by:f.init.trim()};
+  }else reuse={decision:'No strong match',at:today};
   return {id:'AI-'+n,n,name:f.name.trim(),dept:f.dept.trim(),track:f.track,init:f.init.trim(),biz:f.biz.trim(),deliv:'',cap:sg.type||'',stage:0,status:'Awaiting review',sub:today,target:f.target,fc:f.target,jira:null,
-    problem:f.problem.trim(),outcome:f.outcome.trim(),roll:[],risks:[],deps,flags:(r&&r.flags)||[],log:[],gate:{},plat:'To be confirmed',tag:'',rev:'No',related:[],follow:(r&&r.flags&&r.flags.length)?'Board to review overlaps':'Board to review submission',
-    prov:[],cons:[],tagged:false,domTags:sg.dom?[sg.dom]:[],scan:{at:today,scanned:r?r.scanned:0,entries:r?r.entries:0,domains:(r&&r.domains)||[]},
-    reuse:s?{decision:decision.v,why:decision.v==='Build new'?(decision.why||'').trim():'',ref:s.ref,name:s.name,score:s.score,kind:s.kind,at:today,by:f.init.trim()}:{decision:'No strong match',at:today}};
+    problem:f.problem.trim(),outcome:(f.outcome||'').trim()||(sel?(sel.value||'').trim():''),roll:[],risks:[],deps,flags:(r&&r.flags)||[],log:[],gate:{},plat:'To be confirmed',tag:'',rev:'No',related,follow:(r&&r.flags&&r.flags.length)?'Board to review overlaps':'Board to review submission',
+    prov:[],cons:[],tagged:false,domTags:sg.dom?[sg.dom]:[],scan:{at:today,scanned:r?r.scanned:0,entries:r?r.entries:0,domains:(r&&r.domains)||[]},reuse};
 }
-function check(f,r,decision){
-  const need=['name','problem','outcome','track','dept','init','biz','target'],miss=need.filter(k=>!String(f[k]||'').trim());
+function check(f,r,decision,sel){
+  const need=['name','problem','track','dept','init','biz','target'];if(!sel)need.push('outcome');
+  const miss=need.filter(k=>!String(f[k]||'').trim());
   if(miss.length)return {miss,msg:'Complete the highlighted fields.'};
-  if(r&&r.strong){if(!decision||!decision.v)return {miss:[],msg:'A close match exists ('+r.strong.ref+'). Choose reuse, extend or build new in the panel on the right.'};
-    if(decision.v==='Build new'&&(decision.why||'').trim().length<10)return {miss:[],msg:'Explain why a new initiative is needed (at least a short sentence).'}}
+  if(sel){
+    const bad=[];if(String(sel.scope||'').trim().length<MIN)bad.push('s-scope');if(String(sel.value||'').trim().length<MIN)bad.push('s-value');
+    if(sel.mode==='Extend'&&String(sel.capabilities||'').trim().length<MIN)bad.push('s-caps');
+    if(bad.length)return {miss:[],bad,msg:sel.mode==='Extend'?'To extend an initiative, describe the additional scope, the additional capabilities and the incremental value (a sentence each).':'Describe what you will reuse and the incremental value (a sentence each).'};
+    return null;
+  }
+  if(r&&r.strong){
+    if(!decision||decision.v!=='Build new')return {miss:[],msg:'A close match exists ('+r.strong.ref+'). Reuse or extend it in step 1, or choose "None of these fit" and explain why.'};
+    if((decision.why||'').trim().length<10)return {miss:[],bad:['why'],msg:'Explain why a new initiative is needed (at least a short sentence).'};
+  }
   return null;
 }
-window.__submit={simHtml,buildInitiative,check};
-if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('sim')){
-const $=id=>document.getElementById(id);let R=null,DEC=null,STATE={P:[]},ME=null,tm=null,seq=0;
+window.__submit={mark,mergeResults,resultsHtml,selHtml,composeWhy,buildInitiative,check,simHtml:resultsHtml};
+
+/* ---- page ---- */
+if(typeof document!=='undefined'&&document.getElementById&&document.getElementById('results')){
+const $=id=>document.getElementById(id);
+let KW=null,OV=null,SEL=null,NONE=false,DEC=null,STATE={P:[]},tm=null,seq=0,LIST=[];
 const val=()=>({name:$('name').value,problem:$('problem').value,outcome:$('outcome').value,track:$('track').value,dept:$('dept').value,init:$('init').value,biz:$('biz').value,target:$('target').value,deps:$('deps').value});
 const hdr=()=>{const k=$('key').value.trim();return Object.assign({'content-type':'application/json'},k?{authorization:'Bearer '+k}:{})};
-const draw=()=>{$('sim').innerHTML=simHtml(R,DEC)};
-async function search(){const my=++seq,f=val();
-  try{const r=await fetch('/api/similar',{method:'POST',headers:hdr(),credentials:'same-origin',body:JSON.stringify({name:f.name,text:f.problem+' '+f.outcome})});
-    if(my!==seq)return;R=await r.json();if(!R.strong)DEC=null;draw()}catch(e){$('sim').innerHTML='<p class="hint">Search is unavailable ('+esc(e.message)+'). You can still submit, but check for similar work yourself.</p>'}}
-const later=()=>{clearTimeout(tm);tm=setTimeout(search,500)};
-['name','problem','outcome'].forEach(i=>$(i).addEventListener('input',later));
-$('sim').addEventListener('change',e=>{if(e.target.name==='dec'){DEC={v:e.target.value,why:($('why')||{}).value||''};draw()}});
-$('sim').addEventListener('input',e=>{if(e.target.id==='why'&&DEC)DEC.why=e.target.value});
-async function submit(){const f=val(),c=check(f,R,DEC);
+const post=(u,b)=>fetch(u,{method:'POST',headers:hdr(),credentials:'same-origin',body:JSON.stringify(b)}).then(r=>r.json());
+const query=()=>[$('kw').value,$('name').value,$('problem').value].join(' ').trim();
+const desc=()=>[$('name').value,$('problem').value].join(' ').trim();
+function draw(){
+  LIST=mergeResults(KW,OV);const strong=OV&&OV.ready?OV.strong:null;
+  const keep=$('why')?$('why').value:'';if(DEC&&$('why'))DEC.why=keep;
+  $('results').innerHTML=query().replace(/[^a-z0-9]/gi,'').length<3?'<p class="hint" style="margin-top:12px">Start typing to see existing initiatives.</p>':resultsHtml(LIST,{terms:(KW&&KW.terms)||[],sel:SEL,strong,none:NONE,decision:DEC,gate:(OV&&OV.gate&&OV.gate.initiative)||75});
+  $('selbox').innerHTML=selHtml(SEL,SEL&&(LIST.find(x=>x.id===SEL.id)||{}).name||SEL&&SEL.name);
+  $('outcome').previousElementSibling.innerHTML='Expected outcome <small>('+(SEL?'optional when you are reusing or extending':'required for a new initiative')+')</small>';
+}
+async function search(){const my=++seq,q=query();
+  if(q.replace(/[^a-z0-9]/gi,'').length<3){KW=null;OV=null;draw();return}
+  try{
+    const [k,o]=await Promise.all([post('/api/search',{q:$('kw').value.trim(),more:desc()}),(q.length>=24?post('/api/similar',{name:$('name').value||$('kw').value,text:[$('problem').value,$('outcome').value,$('kw').value].join(' ')}):Promise.resolve(null))]);
+    if(my!==seq)return;KW=k;OV=o;
+    if(!(OV&&OV.strong)){NONE=false;DEC=null}
+    draw();
+  }catch(e){$('results').innerHTML='<p class="hint">Search is unavailable ('+esc(e.message)+'). You can still submit, but check for similar work yourself.</p>'}}
+const later=()=>{clearTimeout(tm);tm=setTimeout(search,400)};
+['kw','name','problem','outcome'].forEach(i=>$(i).addEventListener('input',later));
+$('results').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='reuse'||a==='extend'){const r=LIST.find(x=>x.id===b.dataset.id);if(!r)return;SEL={id:r.id,name:r.name,score:r.score,mode:a==='reuse'?'Reuse':'Extend',scope:(SEL&&SEL.id===r.id&&SEL.scope)||'',capabilities:(SEL&&SEL.id===r.id&&SEL.capabilities)||'',value:(SEL&&SEL.id===r.id&&SEL.value)||''};NONE=false;draw();$('form').scrollIntoView({behavior:'smooth'})}
+  else if(a==='clear'){SEL=null;draw()}
+  else if(a==='none'){SEL=null;NONE=true;DEC={v:'Build new',why:(DEC&&DEC.why)||''};draw();$('form').scrollIntoView({behavior:'smooth'})}});
+$('results').addEventListener('input',e=>{if(e.target.id==='why'&&DEC)DEC.why=e.target.value});
+$('selbox').addEventListener('input',e=>{if(!SEL)return;const m={'s-scope':'scope','s-caps':'capabilities','s-value':'value'}[e.target.id];if(m)SEL[m]=e.target.value});
+async function submit(){const f=val();if(DEC&&$('why'))DEC.why=$('why').value;
+  const c=check(f,OV,NONE?DEC:null,SEL);
   ['name','problem','outcome','track','dept','init','biz','target'].forEach(k=>$(k).classList.toggle('err',!!(c&&c.miss.includes(k))));
+  ['s-scope','s-caps','s-value','why'].forEach(k=>{if($(k))$(k).classList.toggle('err',!!(c&&c.bad&&c.bad.includes(k)))});
   if(c){$('msg').textContent=c.msg;return}
   $('go').disabled=true;$('msg').textContent='Submitting…';
   try{
     for(let attempt=0;attempt<2;attempt++){
       const sj=await (await fetch('/api/state',{credentials:'same-origin'})).json();STATE=sj.state;
-      const item=buildInitiative(f,R,STATE,new Date().toISOString().slice(0,10),DEC);
+      const item=buildInitiative(f,OV,STATE,new Date().toISOString().slice(0,10),NONE?DEC:null,SEL);
       const r=await fetch('/api/patch',{method:'POST',headers:hdr(),credentials:'same-origin',body:JSON.stringify({base:sj.rev,up:{P:[item]},del:{},bases:{},who:f.init})});
       const j=await r.json().catch(()=>({}));
-      if(r.ok){$('msg').innerHTML=`<b>${esc(item.id)} submitted.</b> Status: Awaiting review. <a href="/leadership">See it in the leadership view</a>.`;$('go').disabled=false;return}
+      if(r.ok){$('msg').innerHTML=`<b>${esc(item.id)} submitted</b>${SEL?' as a request to '+esc(SEL.mode.toLowerCase())+' '+esc(SEL.id):''}. Status: Awaiting review. <a href="/leadership">See it in the leadership view</a>.`;$('go').disabled=false;return}
       if(r.status===403||r.status===401){$('keybox').hidden=false;$('msg').textContent=(j.message||'You need an access key with Add permission.')+' Enter your key above and submit again.';break}
       if(r.status!==409&&r.status!==400){$('msg').textContent='Not saved: '+(j.message||j.error||r.status);break}
+      if(r.status===400){$('msg').textContent='Not saved: '+(j.message||j.error);break}
       if(attempt===1)$('msg').textContent='Not saved: someone else changed the same data. Try again.';
     }
   }catch(e){$('msg').textContent='Not saved: '+e.message}
   $('go').disabled=false}
 $('go').addEventListener('click',submit);
 Promise.all([fetch('/api/state',{credentials:'same-origin'}).then(r=>r.json()),fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json())]).then(([s,me])=>{
-  STATE=s.state;ME=me;const tr=[...new Set((STATE.P||[]).map(p=>p.track).filter(Boolean))].sort();
+  STATE=s.state;const tr=[...new Set((STATE.P||[]).map(p=>p.track).filter(Boolean))].sort();
   $('track').innerHTML='<option value="">Select…</option>'+tr.map(t=>`<option>${esc(t)}</option>`).join('');
   if(!(me.perms&&me.perms.add)){$('keybox').hidden=false;if(me.ssoLogin)$('keybox').insertAdjacentHTML('afterbegin','<p><a href="/auth/login">Sign in with Okta</a> instead of using a key.</p>')}
 }).catch(()=>{$('msg').textContent='Could not load the Hub data. Open this page from the Hub address.'});
