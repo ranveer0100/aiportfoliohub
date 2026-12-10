@@ -25,8 +25,6 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const LEGACY = path.join(ROOT, 'legacy', 'index.html');
 const REQUEST_ACCESS = path.join(ROOT, 'leadership', 'request-access.html');
-const SUBMIT = path.join(ROOT, 'leadership', 'submit.html');
-const LEADERSHIP = path.join(ROOT, 'leadership', 'index.html');
 const WEB_DIST = path.resolve(cfg.WEB_DIST);
 const engine = new Engine(LEGACY);
 let store;
@@ -261,8 +259,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/legacy' || p === '/legacy/') return send(res, 200, page(me), 'text/html; charset=utf-8');
     if ((p === '/request-access' || p === '/request-access/') && ssoOn && !cfg.PERSONAL_KEYS) return send(res, 200, SSO_PAGE('Access is by Okta group', 'Sign in with Okta. If you cannot use the Hub, ask IT to add you to ' + (cfg.OKTA_GROUP_CONTRIBUTOR || 'the Hub group') + ' (to add and edit your own items) or ' + (cfg.OKTA_GROUP_REVIEWER || 'the reviewers group') + ' (to review).'), 'text/html; charset=utf-8');
     if (p === '/request-access' || p === '/request-access/') return send(res, 200, fs.readFileSync(REQUEST_ACCESS, 'utf8'), 'text/html; charset=utf-8');
-    if (p === '/submit' || p === '/submit/') return send(res, 200, fs.readFileSync(SUBMIT, 'utf8'), 'text/html; charset=utf-8');
-    if (p === '/leadership' || p === '/leadership/') return send(res, 200, fs.readFileSync(LEADERSHIP, 'utf8'), 'text/html; charset=utf-8');
+    /* The separate pages were folded into the main dashboard: Dashboard is the landing page and Submit is a menu item. */
+    if (p === '/submit' || p === '/submit/') { res.writeHead(302, { location: '/#intake', 'cache-control': 'no-store' }); return res.end(); }
+    if (p === '/leadership' || p === '/leadership/') { res.writeHead(302, { location: '/', 'cache-control': 'no-store' }); return res.end(); }
     const web = hasWeb();
     if (web && !p.startsWith('/api/') && req.method === 'GET') return sendWeb(res, p);
     if (p === '/' || p === '/index.html') return send(res, 200, page(me), 'text/html; charset=utf-8');

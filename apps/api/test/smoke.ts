@@ -51,9 +51,9 @@ async function untilFindings(s, n) { for (let i = 0; i < 40; i++) { const r = aw
   ok((await s.call('GET', '/healthz')).status === 200, 'health check answers without sign-in');
   let r = await fetch(s.base + '/'); const anon = await r.text(); ok(r.status === 200 && /window\.__ME__=\{"role":"viewer"/.test(anon), 'anyone can open the dashboard without signing in (read-only viewer)');
   r = await fetch(s.base + '/api/state'); ok(r.status === 200, 'anyone can read state without a key');
-  r = await fetch(s.base + '/submit'); ok(r.status === 200 && (await r.text()).includes('Submit an AI initiative'), 'the separate submit page is served at /submit');
+  r = await fetch(s.base + '/submit', { redirect: 'manual' }); ok(r.status === 302 && r.headers.get('location') === '/#intake', '/submit now goes to the Submit page inside the Hub');
   r = await fetch(s.base + '/api/similar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x', text: 'short' }) }); ok(r.status === 200 && (await r.json()).ready === false, 'the similarity search answers for anyone and ignores very short text');
-  r = await fetch(s.base + '/leadership'); const ld = await r.text(); ok(r.status === 200 && ld.includes('leadership view') && !ld.includes('window.__ME__'), 'the leadership page is served at /leadership, separate from the main dashboard');
+  r = await fetch(s.base + '/leadership', { redirect: 'manual' }); ok(r.status === 302 && r.headers.get('location') === '/', '/leadership now goes to the Dashboard inside the Hub');
   r = await fetch(s.base + '/api/patch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base: 1, up: { P: [{ id: 'AI-999', name: 'x' }] }, del: {} }) }); ok(r.status === 403, 'a viewer cannot add, edit or delete');
   r = await fetch(s.base + '/api/admin/users'); ok(r.status === 401, 'admin API refuses anonymous callers');
   r = await fetch(s.base + '/api/export'); ok(r.status === 401, 'export needs the admin key');

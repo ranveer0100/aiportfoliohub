@@ -146,6 +146,7 @@ button.chip:hover{border-color:var(--brand);color:var(--brand)}
 .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
 .stat b{font-family:var(--serif);font-weight:500;font-size:28px;line-height:1.1;display:block}
 .stat span{color:var(--muted);font-size:12.5px}
+.stat>span{display:block}
 
 /* lists */
 .rowlist{display:flex;flex-direction:column}
@@ -704,7 +705,7 @@ function actionBlock(p){
 const FEAT={tools:false};
 function applySettings(st){if(st&&typeof st.showTools==='boolean')FEAT.tools=st.showTools}
 function setFeatures(f){if(f&&typeof f.tools==='boolean')FEAT.tools=f.tools}
-const S={view:'domains',f:emptyF(),sel:null,pv:'portfolio',kpi:'total',draft:emptyDraft(),errs:[],askOpen:false,askHtml:'',capQ:'',capMat:'',capDom:'',capState:'',dv:'',regTab:'caps',scan:{name:'',text:''}};
+const S={view:'home',cat:'browse',follow:'',f:emptyF(),sel:null,pv:'portfolio',kpi:'total',draft:emptyDraft(),errs:[],askOpen:false,askHtml:'',capQ:'',capMat:'',capDom:'',capState:'',dv:'',regTab:'caps',scan:{name:'',text:''}};
 
 /* ---------- small renderers ---------- */
 const pill=(s)=>`<span class="pill ${statusCls(s)}">${esc(s)}</span>`;
@@ -730,17 +731,19 @@ common:'<svg viewBox="0 0 24 24"><circle cx="6" cy="7" r="2"/><circle cx="6" cy=
 standard:'<svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M4 6h6M4 12h4M4 18h10"/></svg>',
 agent:'<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>',
 backfill:'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6"/><path d="M16 15l2 2 3-4"/></svg>'};
-const NAV=[['domains','Domain dashboard'],['catalog','Catalog'],['intake','Submit an initiative'],['queue','Review queue'],['common','Common capabilities'],['registry','Capability registry'],['portfolio','All initiatives'],['agent','Agent activity']];
+ICONS.home=ICONS.dashboard;
+const NAV=[['home','Dashboard'],['intake','Submit an initiative'],['queue','Review queue'],['catalog','Catalog']];
 function renderNav(){
   const q=P.filter(isQueued).length+openTax().length;
-  $('#nav').innerHTML=NAV.concat(LIVE.on&&ME.role==='admin'&&!ME.open?[['access','Access']]:[]).map(([k,l])=>`<button type="button" data-a="go" data-v="${k}" ${(S.view===k||(k==='domains'&&S.view==='backfill'))?'aria-current="page"':''}>${ICONS[k]||ICONS.common||''}${l}${k==='queue'&&q?`<span class="badge">${esc(q)}</span>`:''}${k==='access'&&S.ac&&(S.ac.requests||[]).some(r=>r.status==='pending')?`<span class="badge">${S.ac.requests.filter(r=>r.status==='pending').length}</span>`:''}</button>`).join('');
+  $('#nav').innerHTML=NAV.concat(LIVE.on&&ME.role==='admin'&&!ME.open?[['access','Access']]:[]).map(([k,l])=>`<button type="button" data-a="go" data-v="${k}" ${(S.view===k||(k==='catalog'&&(S.view==='backfill'||S.view==='kpi')))?'aria-current="page"':''}>${ICONS[k]||ICONS.common||''}${l}${k==='queue'&&q?`<span class="badge">${esc(q)}</span>`:''}${k==='access'&&S.ac&&(S.ac.requests||[]).some(r=>r.status==='pending')?`<span class="badge">${S.ac.requests.filter(r=>r.status==='pending').length}</span>`:''}</button>`).join('');
   if(LIVE.on&&ME.role==='admin'&&!ME.open&&S.ac&&!S.ac.loaded&&!S.ac.loading){S.ac.loading=true;accessLoad()}
 }
 
 /* ---------- header with AI search ---------- */
 function header(title,sub){
+  if(S._nh)return '';
   return `<div class="top"><div><h1>${title}</h1><p>${sub}</p></div>
-  ${S.view==='domains'?`<div class="ask"><form data-form="ask" autocomplete="off"><span class="aimark">${AISVG}Ask</span><input id="askq" type="text" placeholder="Ask the portfolio, e.g. what overlaps with document extraction?" aria-label="Ask the portfolio"><button class="btn sm ai" type="submit">Search</button></form>${S.askOpen?`<div class="askpanel" id="askpanel">${S.askHtml}</div>`:''}</div>`:''}</div>`;
+  ${S.view==='catalog'&&S.cat==='workflow'?`<div class="ask"><form data-form="ask" autocomplete="off"><span class="aimark">${AISVG}Ask</span><input id="askq" type="text" placeholder="Ask the portfolio, e.g. what overlaps with document extraction?" aria-label="Ask the portfolio"><button class="btn sm ai" type="submit">Search</button></form>${S.askOpen?`<div class="askpanel" id="askpanel">${S.askHtml}</div>`:''}</div>`:''}</div>`;
 }
 
 /* ---------- DASHBOARD ---------- */
@@ -976,8 +979,8 @@ function submitDraft(){
   });
   const p={id:pid,n,name:d.name,dept:d.dept,track:d.track,init:d.init,biz:d.biz,deliv:d.deliv,cap,stage:0,status:'Awaiting review',sub:TODAY,target:d.target,fc:d.target,jira:null,problem:d.problem,outcome:d.outcome||(d.sel?(d.selValue||'').trim():''),roll:[],risks:[],deps:d.cons.map(id=>'Consumes '+capName(id)+' ('+id+')').concat(d.sel?[(d.selMode==='Extend'?'Extends ':'Reuses ')+d.selName+' ('+d.sel+')']:[]),flags,log:[],gate:{},plat:d.plat||'To be confirmed',tag:d.tag,rev:d.rev==='Yes'?'Yes':'No',related:[...new Set([...(d.related||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>byId(x)),...(d.sel?[d.sel]:[])])],follow:flags.length?'Board to review overlaps':'Board to review submission',prov,cons:d.cons.slice(),tagged:true,domTags:[...new Set([...d.doms,...rows.map(r=>domOfType(rowType(r))||r.dom)].filter(Boolean))],scan:scanSummary(ov),reuse:d.sel?{decision:d.selMode==='Extend'?'Extend the existing work':'Reuse as is',ref:d.sel,name:d.selName,score:+d.selScore||0,kind:'initiative',scope:(d.selScope||'').trim(),capabilities:(d.selCaps||'').trim(),value:(d.selValue||'').trim(),why:selWhy(d),at:TODAY,by:d.init}:sm?{decision:d.reuse,why:d.reuse==='Build new'?(d.reuseWhy||'').trim():'',ref:sm.ref,name:sm.name,score:sm.score,kind:sm.kind,at:TODAY,by:d.init}:{decision:'No strong match',at:TODAY},reg:[]};
   P.unshift(p);EVENTS.unshift([TODAY,p.id+' submitted by '+d.init+'.'+(flags.length?' Claude found '+flags.length+' match'+(flags.length>1?'es':'')+'.':'')+(prov.filter(r=>r.capId).length?' '+prov.filter(r=>r.capId).length+' capability stub'+(prov.filter(r=>r.capId).length>1?'s':'')+' added to the catalogue as Proposed.':''),p.id]);
-  S.draft=emptyDraft();S.errs=[];
-  go('queue');toast(p.id+' submitted. Scanned '+scanned+' initiatives, '+liveCaps().length+' catalogue entries and '+(REG.tools.length+REG.servers.length)+' registry items'+(ov.same[0]?'. Closest: '+ov.same[0].id+' ('+ov.same[0].score+'%).':'.'));
+  S.draft=emptyDraft();S.errs=[];S.follow=p.id;
+  go('queue');toast(p.id+' submitted. Follow it under Catalog. Scanned '+scanned+' initiatives, '+liveCaps().length+' catalogue entries and '+(REG.tools.length+REG.servers.length)+' registry items'+(ov.same[0]?'. Closest: '+ov.same[0].id+' ('+ov.same[0].score+'%).':'.'));
 }
 
 /* ---------- REVIEW QUEUE ---------- */
@@ -997,7 +1000,7 @@ function queueCards(){
     const b=(k,label)=>`<button class="btn ${sug===k?'primary':''}" type="button" data-a="decide" data-id="${p.id}" data-k="${k}">${label}</button>`;
     return `<div class="block qcard">
      <div class="qhead"><div><h2><button class="link" type="button" data-a="open" data-id="${p.id}" style="font-family:var(--serif);font-size:20px;font-weight:500;color:var(--ink)">${esc(p.name)}</button></h2><div class="qmeta">${p.id} · ${esc(p.init)}, ${esc(p.dept)} · ${esc(p.track)} · submitted ${fd(p.sub)}</div></div>${pill(p.status==='Awaiting review'?'Awaiting review':'On track').replace('On track','Flagged').replace('ok','warn')}</div>
-     <div class="qbody"><div><p style="font-weight:500">Problem</p><p class="muted" style="margin-bottom:10px">${esc(p.problem)}</p><p style="font-weight:500">Expected outcome</p><p class="muted">${esc(p.outcome)}</p><p class="muted" style="margin-top:10px">Business owner ${esc(p.biz)} · Target ${fd(p.target)}</p>${capsSummary(p)}</div>
+     <div class="qbody"><div><p style="font-weight:500">Problem</p><p class="muted" style="margin-bottom:10px">${esc(p.problem)}</p><p style="font-weight:500">Expected outcome</p><p class="muted">${esc(p.outcome)}</p><p class="muted" style="margin-top:10px">Business owner ${esc(p.biz)} · Target ${fd(p.target)}</p>${reuseBlock(p,true)}${capsSummary(p)}</div>
      <div><p style="font-weight:500;margin-bottom:6px">What Claude found</p>${fl.map(f=>`<div class="match"><div style="display:flex;justify-content:space-between;gap:10px"><span><span class="flag ${f.t}">${f.t==='dup'?'Duplicate':f.t==='sim'?'Similar':'Reuse'}</span> <b>${f.ref.startsWith('C')?esc(refName(f.ref)):f.ref+' '+esc(refName(f.ref))}</b></span><span class="score">${f.score}%</span></div><div class="mbar"><i class="${f.score>=75?'hot':f.score>=50?'mid':''}" style="width:${f.score}%"></i></div><div class="muted" style="font-size:12.5px">${esc(f.why)}</div></div>`).join('')}<div class="rec"><b>Suggested:</b> ${rec}</div></div></div>
      <div class="decide">
        ${dupTop&&dupTop.t==='dup'?b('merge','Merge into '+mergeRef):''}
@@ -1035,6 +1038,17 @@ function milestones(p){
     return {s,planned,actual:addDays(planned,slip),state:'Planned'};
   });
 }
+/** What the submitter said about reusing or extending existing work: the parent, the added scope and capabilities, and the incremental value. */
+function reuseBlock(p,compact){
+  const r=p.reuse;if(!r||!r.decision||r.decision==='No strong match')return '';
+  const ext=/^Extend/.test(r.decision),re=/^Reuse/.test(r.decision);
+  const parent=r.ref?(r.kind==='initiative'||String(r.ref).startsWith('AI-')?`<button class="link" type="button" data-a="open" data-id="${esc(r.ref)}">${esc(r.ref)}</button> ${esc(r.name||'')}`:`${esc(r.ref)} ${esc(r.name||'')}`):'';
+  const label=ext?'Extends':re?'Reuses':'New build, although a similar item exists';
+  const row=(k,v)=>v?`<div><span>${k}</span><b style="font-weight:400;white-space:pre-wrap">${esc(v)}</b></div>`:'';
+  const facts=ext||re?row(ext?'Additional scope':'What is reused',r.scope)+row(ext?'Additional capabilities':'Capabilities not rebuilt',r.capabilities)+row('Incremental value',r.value):row('Why a new build',r.why);
+  if(!facts&&!parent)return '';
+  return `<div class="block dsec"${compact?' style="margin-top:10px"':''}><h3>${label}${parent?': '+parent:''}${r.score?` <span class="muted" style="font-weight:400">(${esc(r.score)}% match)</span>`:''}</h3><div class="facts" style="grid-template-columns:1fr">${facts}</div></div>`;
+}
 function drawer(p){
   const m=milestones(p);
   const startD=p.sub;const endD=addDays(p.fc>p.target?p.fc:p.target,10);
@@ -1054,6 +1068,7 @@ function drawer(p){
    ${actionBlock(p)}
    <div class="block dsec"><h3>Ownership</h3><div class="facts"><div><span>Initiated by</span><b>${esc(p.init)}</b></div><div><span>Business owner</span><b>${esc(p.biz)}</b></div><div><span>Delivery owner</span><b>${p.deliv?esc(p.deliv):'Not assigned'}</b></div><div><span>Department</span><b>${esc(p.dept)}</b></div><div><span>Product track</span><b>${esc(p.track)}</b></div><div><span>Submitted</span><b>${fd(p.sub)}</b></div><div><span>Platform / stack</span><b>${esc(p.plat)}</b></div><div><span>Category tag</span><b>${esc(p.tag)}</b></div><div><span>2027 revenue deck</span><b>${p.rev==='Yes'?'In the deck':'Not in the deck'}</b></div></div></div>
    <div class="block dsec"><h3>Register notes</h3><div class="facts" style="grid-template-columns:1fr 1fr"><div><span>Related initiatives</span><b>${relLinks(p)}</b></div><div><span>Overlap status</span><b><span class="pill ${ovCls(ovStatus(p))}">${ovStatus(p)}</span></b></div><div><span>Open follow-up</span><b>${esc(p.follow)}</b></div><div><span>Jira work item</span><b>${p.jira?p.jira[0]:'None yet'}</b></div></div><p class="muted" style="margin-top:10px">${esc(ovNotes(p))}</p></div>
+   ${reuseBlock(p)}
    <div class="block dsec"><h3>Problem and outcome</h3><p>${esc(p.problem)}</p><p class="muted" style="margin-top:6px"><b style="color:var(--ink);font-weight:500">Expected outcome:</b> ${esc(p.outcome)}</p></div>
    ${demoSection(p)}${wfSection(p)}${capSection(p)}${regSection(p)}<div class="block dsec"><h3>Lifecycle</h3><div class="stepper">${STAGES.map((s,i)=>`<div class="${i<p.stage?'done':i===p.stage?'cur '+cls:''}"><i></i>${s}</div>`).join('')}</div>
     <h3 style="margin-top:22px">Target and forecast</h3>
@@ -1567,6 +1582,68 @@ function catalogBody(){
   return DOM_NAMES.concat(['Not mapped']).map(d=>{const g=L.filter(e=>e.dom===d);if(!g.length)return '';
     const n=k=>g.filter(e=>e.kind===k).length;
     return `<div class="block" style="margin-top:16px"><h2>${domTag(d==='Not mapped'?'':d)}${d==='Not mapped'?' Not mapped':''} <span class="muted" style="font-size:13px;font-weight:400">${n('Initiative')} initiative${n('Initiative')===1?'':'s'} · ${n('Capability')} capabilit${n('Capability')===1?'y':'ies'} · ${n('Tool')} tool${n('Tool')===1?'':'s'}</span></h2><div style="overflow-x:auto"><table class="bftab"><tr><th>Kind</th><th>Name</th><th>Type</th><th>Owner</th><th>Status</th><th></th></tr>${g.map(e=>`<tr><td><span class="pill ${kcls[e.kind]}">${esc(e.kind)}</span></td><td><b>${esc(e.name)}</b><div class="id">${esc(e.id)}${e.note?' · '+esc(e.note):''}</div></td><td class="muted">${esc(e.type)}</td><td class="muted">${esc(e.who)}</td><td class="muted">${esc(e.status)}</td><td>${act(e)}</td></tr>`).join('')}</table></div></div>`}).join('');
+}
+/* ---------- Catalog as a guided journey: submit and scan, then each step an initiative moves through ---------- */
+const JOURNEY=[
+ ['submit','Submit and scan','Describe the initiative. It is scanned against existing initiatives, the catalogue and tools before it reaches the board.'],
+ ['workflow','Workflow','Governance steps: domain classification, similarity and reusability analysis, board review, exposure decision, approval and tracking.'],
+ ['pipeline','Pipeline','Which pipeline domain the work sits in, and how far along its lifecycle it is.'],
+ ['common','Common capabilities','Capability types needed by two or more product tracks. An owner confirms them so they are built once.'],
+ ['registry','Capability registry','The reusable capabilities this work provides, and their state, so other teams can adopt them.'],
+ ['agent','Agent activity','What the agent found about it: overlaps, gaps, and anything waiting on a person.']];
+const jIdx=k=>JOURNEY.findIndex(x=>x[0]===k);
+function catTabs(){
+  const c=S.cat||'browse';
+  const step=(x,i)=>{const on=c===x[0];const act=x[0]==='submit'?`data-a="go" data-v="intake"`:`data-a="cattab" data-v="${x[0]}"`;return `<button type="button" ${act} aria-pressed="${on}"><span ${on?'':'class="muted" '}style="margin-right:6px;opacity:.8">${i+1}</span>${x[1]}</button>`};
+  return `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px"><div class="toggle" role="group" aria-label="Catalog"><button type="button" data-a="cattab" data-v="browse" aria-pressed="${c==='browse'}">Browse the catalog</button></div><span class="muted" style="font-size:12.5px">or follow an initiative through</span><div class="toggle" role="group" aria-label="Initiative journey, in order">${JOURNEY.map(step).join('')}</div></div>`;
+}
+/** What this step says about one initiative. Each reads data the Hub already holds. */
+function journeyFacts(p,k){
+  const row=(a,b)=>`<div><span>${a}</span><b style="font-weight:400">${b}</b></div>`;
+  const facts=h=>`<div class="facts" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:6px">${h}</div>`;
+  if(k==='submit'){
+    const sc=p.scan||null,fl=openFlags(p).length,r=p.reuse&&p.reuse.decision&&p.reuse.decision!=='No strong match'?p.reuse:null;
+    return facts(row('Submitted',fd(p.sub)+' by '+esc(p.init))+row('Scan',sc?`Compared with ${esc(sc.scanned)} initiatives and ${esc(sc.entries)} catalogue entries`:'No scan on record')+row('Open overlaps',fl?fl+' to review':'None')+row('Reuse decision',r?esc(r.decision)+(r.ref?' · '+esc(r.ref):''):'No close match'));
+  }
+  if(k==='workflow')return wfSection(p);
+  if(k==='pipeline'){
+    const m=domainsOf(p);
+    return facts(row('Pipeline domain',m.primary?domTag(m.primary)+' <span class="muted">'+esc(m.status||'')+'</span>':'<span class="muted">Not mapped yet</span>')+row('Lifecycle stage',esc(STAGES[p.stage]||''))+row('Status',pill(p.status)))+`<div class="stepper" style="margin-top:12px">${STAGES.map((x,i)=>`<div class="${i<p.stage?'done':i===p.stage?'cur':''}"><i></i>${x}</div>`).join('')}</div>`;
+  }
+  if(k==='common'){
+    const types=[...new Set(needsOf(p))];if(!types.length)return '<p class="muted">This initiative has not declared any capability types yet, so there is nothing to compare across tracks.</p>';
+    const by=commonByTrack();
+    return `<div class="facts" style="grid-template-columns:1fr">${types.map(t=>{const r=by.find(x=>x.type===t);const n=r?r.nTracks:1;return `<div><span>${esc(t)}</span><b style="font-weight:400">${n>=2?`<span class="pill ${r.confirmed?'ok':'info'}">${r.confirmed?'Common, confirmed':'Common, awaiting an owner'}</span> needed by ${n} tracks: ${Object.keys(r.tracks).map(esc).join(', ')}`:'Only this track needs it so far'}</b></div>`}).join('')}</div>`;
+  }
+  if(k==='registry'){
+    const rows=(p.prov||[]).filter(r=>r.capId);if(!rows.length)return '<p class="muted">This initiative does not provide a reusable capability, so nothing is registered for it.</p>';
+    return `<div class="facts" style="grid-template-columns:1fr">${rows.map(r=>{const c=capById(r.capId);if(!c)return '';const ex=FEAT.tools?toolsFor(c.id).length:0;return `<div><span>${esc(c.id)}</span><b style="font-weight:400">${esc(c.name)} <span class="pill mute">${esc(c.state||'')}</span>${FEAT.tools?' · '+ex+' tool'+(ex===1?'':'s')+' expose it':''}</b></div>`}).join('')}</div>`;
+  }
+  if(k==='agent'){
+    const rec=p.agent&&p.agent.recommendation?`<p style="margin:0 0 8px"><b>Agent recommendation:</b> ${esc(p.agent.recommendation)}</p>`:'';
+    if(!LIVE.on)return rec+'<p class="muted">Findings come from the agent that runs on the server, so this copy of the page cannot list them.</p>';
+    const F=(LIVE.findings||[]).filter(f=>f.status!=='resolved'&&(f.refs||[]).includes(p.id));
+    return rec+(F.length?F.map(f=>`<div class="capitem"><div><span class="pill ${f.severity==='high'?'bad':f.severity==='warn'?'warn':'mute'}">${f.severity==='high'?'High':f.severity==='warn'?'Review':'Info'}</span> <b>${esc(f.title)}</b><div class="muted">${esc(f.detail||'')}</div></div></div>`).join(''):'<p class="muted">The agent has no open findings for this initiative.</p>');
+  }
+  return '';
+}
+function flowCard(k){
+  const i=jIdx(k);if(i<0)return '';const x=JOURNEY[i];
+  const prev=JOURNEY[i-1],next=JOURNEY[i+1];
+  const list=active().filter(p=>p.status!=='draft').slice().sort((a,b)=>String(b.sub).localeCompare(String(a.sub))||String(b.id).localeCompare(String(a.id)));
+  const f=S.follow&&byId(S.follow)&&byId(S.follow).status!=='Merged'?byId(S.follow):null;
+  const go=(t,l,pri)=>`<button class="btn sm ${pri?'primary':''}" type="button" ${t==='submit'?'data-a="go" data-v="intake"':`data-a="cattab" data-v="${t}"`}>${l}</button>`;
+  return `<div class="block" style="margin-bottom:16px"><div class="muted" style="font-size:12.5px">Step ${i+1} of ${JOURNEY.length}</div><h2 style="margin:2px 0 4px">${x[1]}</h2><p class="sub" style="margin:0 0 10px">${esc(x[2])}</p>
+   <div class="filters" style="margin-bottom:8px"><label style="display:flex;gap:8px;align-items:center"><span>Follow an initiative</span><select data-fl="follow" aria-label="Follow an initiative through these steps"><option value="">None: show the whole portfolio</option>${list.map(p=>`<option value="${esc(p.id)}" ${f&&f.id===p.id?'selected':''}>${esc(p.id+' '+p.name)}</option>`).join('')}</select></label></div>
+   ${f?`<div class="block dsec" style="margin:0 0 10px"><h3 style="margin-bottom:6px">${esc(f.id)} ${esc(f.name)} <span class="muted" style="font-weight:400">· ${esc(f.status)}</span></h3>${journeyFacts(f,k)}</div>`:`<p class="muted" style="margin:0 0 10px">Choose an initiative to see where it stands at this step. The portfolio view below shows every initiative.</p>`}
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${prev?go(prev[0],'Back: '+prev[1]):''}${next?go(next[0],'Next: '+next[1],true):''}${f?`<button class="btn sm" type="button" data-a="open" data-id="${esc(f.id)}">Open full detail</button>`:''}</div></div>`;
+}
+function catalogPage(){
+  const c=S.cat||'browse';
+  if(c==='browse'||jIdx(c)<0)return catTabs()+catalogView();
+  S._nh=true;let body;
+  try{body=c==='workflow'?domainsView('workflow'):c==='pipeline'?domainsView('pipeline'):c==='common'?commonView():c==='registry'?registryPage():agentView()}finally{S._nh=false}
+  return catTabs()+flowCard(c)+body;
 }
 function catalogView(){
   const all=catalogEntries();const tile=(l,v,sub)=>`<div class="block stat"><b>${v}</b><span>${l}</span><span class="muted" style="font-size:11.5px">${esc(sub)}</span></div>`;
@@ -2352,7 +2429,7 @@ function domainCard(d,sel){
    <span class="dtags">${I.risk.length?`<span class="pill warn">${I.risk.length} at risk</span>`:''}${I.ovl.length?`<span class="pill ai">${I.ovl.length} overlap</span>`:''}${n||I.caps.length?'':'<span class="pill mute">No coverage</span>'}</span>
    <span class="dc">${I.caps.length} capabilities · ${I.tools.length} tool${I.tools.length===1?'':'s'}</span></button>`;
 }
-function domainsView(){
+function domainsView(part){
   const D=domainStats();const infos=DOMAINS.map(d=>domInfo(d.name));
   const covered=infos.filter(i=>i.A.length||i.caps.length).length;
   const gaps=infos.filter(i=>!i.A.length&&!i.caps.length).map(i=>i.name);
@@ -2369,14 +2446,16 @@ function domainsView(){
     :{t:'Everything is up to date. Have a new idea? Submit it and the scan runs first.',b:'Submit an initiative',a:['go','intake']};
   const step=(n,t,sub,act,cls)=>act?`<button type="button" class="wfst ${cls||''}" data-a="${act[0]}" data-v="${act[1]}"><span class="wn">Step ${n}</span><b>${t}</b><span class="ws">${esc(sub)}</span></button>`:`<div class="wfst auto"><span class="wn">Step ${n}</span><b>${t}</b><span class="ws">${esc(sub)}</span></div>`;
   const tile=(l,v,sub)=>`<div class="block stat"><b>${v}</b><span>${l}</span><span class="muted" style="font-size:11.5px">${esc(sub)}</span></div>`;
-  return `${header('AI initiatives by pipeline domain','See where AI work sits across the seven domains, and check new ideas against it before building.')}
-  <div class="start"><div><span class="pill ai">Start here</span> ${next.t}</div><button class="btn primary" type="button" data-a="${next.a[0]}" data-v="${next.a[1]}">${next.b}</button></div>
+  const wf=`  <div class="start"><div><span class="pill ai">Start here</span> ${next.t}</div><button class="btn primary" type="button" data-a="${next.a[0]}" data-v="${next.a[1]}">${next.b}</button></div>
   ${commonFlow()}
   <div class="block" style="margin-top:16px"><h2>Overlaps, dependencies and reuse</h2><p class="sub">Open a view to see the detail.</p><div class="actrow">${(()=>{const d=kd(),n={total:d.total,new:d.newL.length,risk:d.risk.length,dup:d.dupP.length,reuse:d.reuseF.length,shared:d.shared.length};return KPIS.map(([id,l])=>`<button class="btn ${id==='dup'||id==='risk'?'primary':''}" type="button" data-a="kpi" data-k="${id}">${l} <b>${n[id]}</b></button>`).join('')})()}</div></div>
-  ${agentStrip()}
-  <div class="dsums" style="margin-top:16px">${tile('Mapped to a domain',D.confirmed+' of '+D.total,D.proposed+' proposed, '+D.none.ids.length+' not mapped')}${tile('Domains with coverage',covered+' of '+DOMAINS.length,gaps.length?'Gap: '+gaps.map(esc).join(', '):'No gaps')}${tile('Need attention',risk.length,risk.length&&topRisk.risk.length?'Most in '+esc(topRisk.name)+' ('+topRisk.risk.length+')':'None at risk')}${tile('Scanned at intake',intakeStats().scanned+' of '+intakeStats().total,intakeStats().reused+' reused or extended, '+intakeStats().buildNew.length+' build new')}</div>
+  ${agentStrip()}`;
+  const pl=`  <div class="dsums" style="margin-top:16px">${tile('Mapped to a domain',D.confirmed+' of '+D.total,D.proposed+' proposed, '+D.none.ids.length+' not mapped')}${tile('Domains with coverage',covered+' of '+DOMAINS.length,gaps.length?'Gap: '+gaps.join(', '):'No gaps')}${tile('Need attention',risk.length,risk.length&&topRisk.risk.length?'Most in '+topRisk.name+' ('+topRisk.risk.length+')':'None at risk')}${tile('Scanned at intake',intakeStats().scanned+' of '+intakeStats().total,intakeStats().reused+' reused or extended, '+intakeStats().buildNew.length+' build new')}</div>
   <div class="block" style="margin-top:16px"><h2>Pipeline</h2><p class="sub">Initiatives by primary domain. The bar shows early (grey), build and test (blue) and live (green). Select a domain for detail.</p><div class="dcards">${DOMAINS.map(d=>domainCard(d,d.name===S.dv)).join('')}</div></div>
   ${domainDetail(S.dv)}`;
+  if(part==='workflow')return header('Workflow','How a new idea moves from submission to the board, and what needs attention.')+wf;
+  if(part==='pipeline')return header('Pipeline','Initiatives by pipeline domain. Select a domain for detail.')+pl;
+  return header('AI initiatives by pipeline domain','See where AI work sits across the seven domains, and check new ideas against it before building.')+wf+pl;
 }
 function catalogueBody(){
   return `<div class="block">
@@ -2399,6 +2478,39 @@ function registryPage(){
   ${featSwitch()}
   <div class="toggle" role="group" aria-label="Registry view"><button type="button" data-a="regtab" data-v="caps" aria-pressed="${tab==='caps'}">Capabilities (${liveCaps().length})</button>${FEAT.tools?`<button type="button" data-a="regtab" data-v="tools" aria-pressed="${tab==='tools'}">Tools (${REG.tools.length})</button>`:''}</div>
   <div style="margin-top:14px">${tab==='tools'?registryBody():catalogueBody()}</div>`;
+}
+/* ---------- DASHBOARD: every submitted initiative, simply ---------- */
+const hShort=t=>{t=String(t||'');return t.length>150?t.slice(0,147).replace(/\s+\S*$/,'')+'...':t};
+const hDeps=p=>[...new Set((p.deps||[]).flatMap(d=>String(d).match(/AI-\d+/g)||[]))].filter(id=>id!==p.id&&byId(id));
+const homeList=()=>filtered().filter(p=>p.status!=='Merged'&&p.status!=='draft');
+function homeRows(){
+  const L=homeList();
+  if(!L.length)return '<tr><td colspan="6"><div class="empty">No initiatives match these filters. Clear the filters, or submit a new initiative.</div></td></tr>';
+  return L.map(p=>{
+    const ov=openFlags(p).filter(f=>f.t==='dup'||f.t==='sim').length,dep=hDeps(p),other=(p.deps||[]).length-dep.length;
+    const link=id=>`<button class="link" type="button" data-a="open" data-id="${esc(id)}">${esc(id)}</button>`;
+    const rel=[p.related.length?'Related: '+p.related.map(link).join(', '):'',dep.length?'Depends on: '+dep.map(link).join(', '):'',other>0?other+' other dependenc'+(other===1?'y':'ies'):''].filter(Boolean);
+    return `<tr class="r" tabindex="0" data-a="open" data-id="${esc(p.id)}"><td><div class="nm">${esc(p.name)}</div><div class="id">${esc(p.id)}</div></td><td class="wide">${esc(hShort(p.problem))}</td><td>${esc(p.init)}<div class="id">Business owner: ${esc(p.biz)}</div></td><td>${esc(p.plat||'To be confirmed')}</td><td>${pill(p.status)}<div class="id" style="margin-top:4px">${esc(STAGES[p.stage]||'')}</div>${ov?`<div style="margin-top:4px"><span class="flag sim">${ov} possible overlap${ov===1?'':'s'}</span></div>`:''}</td><td>${rel.length?rel.map(x=>`<div style="font-size:12.5px">${x}</div>`).join(''):'<span class="muted">None</span>'}</td></tr>`;
+  }).join('');
+}
+function homeView(){
+  const A=active().filter(p=>p.status!=='draft'),f=S.f;
+  const n=(fn)=>A.filter(fn).length;
+  const tile=(l,v,sub,st,flag)=>`<div class="block stat" role="button" tabindex="0" data-a="hstat" data-v="${esc(st||'')}" data-flag="${esc(flag||'')}" style="cursor:pointer"><b>${v}</b><span style="display:block">${l}</span><span class="muted" style="display:block;font-size:11.5px">${esc(sub)}</span></div>`;
+  const opt=(arr,v,ph)=>`<option value="">${ph}</option>`+arr.map(a=>`<option ${String(v)===String(a)?'selected':''}>${esc(a)}</option>`).join('');
+  return `${header('Dashboard','Every AI initiative that has been submitted. Select one to see its detail, overlaps and dependencies.')}
+  <div class="statgrid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${tile('Submitted',A.length,'All initiatives','')}${tile('On track',n(p=>p.status==='On track'),'Moving as planned','On track')}${tile('At risk or blocked',n(p=>p.status==='At risk'||p.status==='Blocked'),'Need attention','risk')}${tile('Awaiting review',n(p=>p.status==='Awaiting review'),'With the board','Awaiting review')}${tile('Possible overlaps',n(p=>openFlags(p).some(x=>x.t==='dup'||x.t==='sim')),'Similar to other work','','dup')}</div>
+  <div class="block" style="margin-top:16px">
+   <div class="filters">
+    <input type="search" id="hq" placeholder="Search by name, description, owner or platform" value="${esc(f.q)}" aria-label="Search initiatives">
+    <select data-f="status" aria-label="Status"><option value="">Any status</option>${['On track','At risk','Blocked','Awaiting review'].map(x=>`<option ${f.status===x?'selected':''}>${x}</option>`).join('')}<option value="risk" ${f.status==='risk'?'selected':''}>At risk or blocked</option></select>
+    <select data-f="flag" aria-label="Overlaps"><option value="">All initiatives</option><option value="dup" ${f.flag==='dup'?'selected':''}>With possible overlaps</option><option value="reuse" ${f.flag==='reuse'?'selected':''}>With reuse opportunities</option></select>
+    <button class="btn" type="button" data-a="clear">Clear</button>
+    <button class="btn primary" type="button" data-a="go" data-v="intake">Submit an initiative</button>
+   </div>
+   <div class="muted" id="hcount" style="margin-bottom:8px">${homeList().length} of ${A.length} initiatives</div>
+   <div class="tablewrap"><table class="pt"><thead><tr><th>Initiative</th><th>Short description</th><th>Owner</th><th>Platform / stack</th><th>Status</th><th>Related and dependent initiatives</th></tr></thead><tbody id="htbody">${homeRows()}</tbody></table></div>
+  </div>`;
 }
 function portfolio(){
   const f=S.f;
@@ -2710,7 +2822,7 @@ function liveSave(){
     .catch(e=>{if(LIVE.denied||(e&&e.message==='clash'))return;LIVE.snap=prev;LIVE.busy=false;LIVE.msg='Could not save. The change will be retried.';setTimeout(liveSaveSoon,5000)});
 }
 function liveCall(method,url){return fetch(url,{method,headers:{'Content-Type':'application/json'},body:method==='POST'?'{}':undefined}).then(r=>{if(r.status===401||r.status===403){toast(r.status===401?'Sign in with an access key first.':'You do not have permission to do that.');throw new Error('perm')}return r.json()})}
-function liveLoadFindings(){fetch('/healthz').then(r=>r.json()).then(h=>{LIVE.health=h;if(S.view==='agent')render()}).catch(()=>{});return fetch('/api/agent/findings').then(r=>r.json()).then(r=>{LIVE.findings=r.findings||[];if(S.view==='agent')render()}).catch(()=>{})}
+function liveLoadFindings(){fetch('/healthz').then(r=>r.json()).then(h=>{LIVE.health=h;if(S.view==='catalog'&&S.cat==='agent')render()}).catch(()=>{});return fetch('/api/agent/findings').then(r=>r.json()).then(r=>{LIVE.findings=r.findings||[];if(S.view==='agent')render()}).catch(()=>{})}
 function livePoll(force){
   if(!LIVE.on||LIVE.busy)return;
   fetch('/api/meta').then(r=>r.json()).then(m=>{
@@ -2720,8 +2832,8 @@ function livePoll(force){
     if(m.rev>LIVE.rev){
       return fetch('/api/state').then(r=>r.json()).then(res=>{LIVE.rev=res.rev;liveMerge(res.state);if(!typing)render()});
     }
-    if(S.view==='agent'||force)liveLoadFindings();
-    if(changed&&!typing&&(S.view==='domains'||S.view==='agent'))render();
+    if((S.view==='catalog'&&S.cat==='agent')||force)liveLoadFindings();
+    if(changed&&!typing&&S.view==='catalog'&&(S.cat==='workflow'||S.cat==='agent'))render();
   }).catch(()=>{});
 }
 /* ---------- agent activity view ---------- */
@@ -3056,13 +3168,24 @@ function render(){
   syncDomains();
   renderNav();
   const v=S.view;
-  $('#main').innerHTML=(LIVE.on?accessBar()+clashPanel():'')+(v==='access'?accessView():v==='catalog'?catalogView():v==='dashboard'?dashboard():v==='kpi'?kpiView():v==='portfolio'?portfolio():v==='intake'?intake():v==='queue'?queue():v==='backfill'?backfill():v==='domains'?domainsView():v==='agent'?agentView():v==='common'?commonView():registryPage());
+  $('#main').innerHTML=(LIVE.on?accessBar()+clashPanel():'')+(v==='access'?accessView():v==='catalog'?catalogPage():v==='home'?homeView():v==='kpi'?kpiView():v==='intake'?intake():v==='queue'?queue():v==='backfill'?backfill():catalogPage());
   const old=document.querySelector('.drawer');const top=old?old.scrollTop:0;
   S._same=S._last===S.sel;S._last=S.sel;
   $('#overlay').innerHTML=S.sel?drawer(byId(S.sel)):'';
   const nd=document.querySelector('.drawer');if(nd&&top&&S._same)nd.scrollTop=top;
 }
-function go(v){if(v==='dashboard'||v==='kpi')v='domains';if(v==='access')accessLoad();if(v==='framework')v='queue';if(v==='standard'){v='registry';S.regTab='tools'}if(v==='catalogue'){v='registry';S.regTab='caps'}S.view=v;S.askOpen=false;S.sel=null;S.edit=null;if(v!=='registry')S.tf=null;render();window.scrollTo(0,0);if(v==='agent'&&LIVE.on)liveLoadFindings()}
+function go(v){
+  let cat=null;
+  if(v==='dashboard'||v==='portfolio')v='home';
+  if(v==='kpi')v='domains';
+  if(v==='framework')v='queue';
+  if(v==='standard'){S.regTab='tools';v='registry'}
+  if(v==='catalogue'){S.regTab='caps';v='registry'}
+  const CT={domains:'workflow',common:'common',registry:'registry',agent:'agent'};
+  if(CT[v]){cat=CT[v];v='catalog'}else if(v==='catalog')cat='browse';
+  if(cat)S.cat=cat;
+  if(v==='access')accessLoad();
+  S.view=v;S.askOpen=false;S.sel=null;S.edit=null;if(!(v==='catalog'&&S.cat==='registry'))S.tf=null;render();window.scrollTo(0,0);if(v==='catalog'&&S.cat==='agent'&&LIVE.on)liveLoadFindings()}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
@@ -3070,7 +3193,7 @@ document.addEventListener('click',e=>{
   if(!t){if(S.askOpen&&!e.target.closest('.ask')){S.askOpen=false;const p=$('#askpanel');if(p)p.remove()}return}
   const a=t.dataset.a;
   if(a==='go')go(t.dataset.v);
-  else if(a==='filter'){S.f=emptyF();S.f[t.dataset.k]=t.dataset.v;if(t.dataset.k2)S.f[t.dataset.k2]=t.dataset.v2;S.view='portfolio';S.askOpen=false;S.sel=null;render();window.scrollTo(0,0)}
+  else if(a==='filter'){S.f=emptyF();S.f[t.dataset.k]=t.dataset.v;if(t.dataset.k2)S.f[t.dataset.k2]=t.dataset.v2;S.view='home';S.askOpen=false;S.sel=null;render();window.scrollTo(0,0)}
   else if(a==='open'){if(e.target.closest('button.link')&&t.tagName==='TR')return;S.sel=t.dataset.id;S.askOpen=false;render()}
   else if(a==='close'){S.sel=null;S.edit=null;render()}
   else if(a==='clear'){S.f=emptyF();render()}
@@ -3091,6 +3214,8 @@ document.addEventListener('click',e=>{
   else if(a==='selpick')selPick(t.dataset.id,t.dataset.m,t.dataset.s);
   else if(a==='selclear')selClear();
   else if(a==='selnone')selNone();
+  else if(a==='cattab'){S.cat=t.dataset.v;S.sel=null;S.askOpen=false;if(S.cat!=='registry')S.tf=null;render();window.scrollTo(0,0);if(S.cat==='agent'&&LIVE.on)liveLoadFindings()}
+  else if(a==='hstat'){S.f=emptyF();if(t.dataset.v)S.f.status=t.dataset.v;if(t.dataset.flag)S.f.flag=t.dataset.flag;render()}
   else if(a==='sample'){sampleDraft();S.errs=[];render()}
   else if(a==='resetdraft'){S.draft=emptyDraft();S.errs=[];render()}
   else if(a==='submit')submitDraft();
@@ -3098,10 +3223,10 @@ document.addEventListener('click',e=>{
   else if(a==='startcap'){const c=capById(t.dataset.id);if(!S.draft.cons.includes(c.id))S.draft.cons.push(c.id);S.errs=[];go('intake');toast('Added to consumed capabilities: '+c.name)}
   else if(a==='agentrun'){liveCall('POST','/api/agent/run').then(()=>{toast('Agent run finished.');livePoll(true)}).catch(()=>toast('Could not start the agent.'))}
   else if(a==='agentack'){liveCall('POST','/api/agent/findings/'+t.dataset.id+'/ack').then(()=>livePoll(true)).catch(()=>{})}
-  else if(a==='toolnew'){S.tf=newTf();S.regTab='tools';S.sel=null;S.edit=null;S.view='registry';S.askOpen=false;render();window.scrollTo(0,0)}
-  else if(a==='toolnewq'){const q=(S.tq||'').trim();S.tf=newTf();S.tf.name=q;if(q.length>=12)S.tf.desc=q;S.regTab='tools';S.sel=null;S.edit=null;S.view='registry';S.askOpen=false;render();window.scrollTo(0,0)}
-  else if(a==='toolnewcap'){S.tf=newTf();S.tf.capId=t.dataset.id;S.regTab='tools';S.sel=null;S.edit=null;S.view='registry';S.askOpen=false;render();window.scrollTo(0,0)}
-  else if(a==='touse'||a==='toext'){S.act=newAct(a==='touse'?'use':'ext',t.dataset.id);S.tsel=t.dataset.id;S.tf=null;S.regTab='tools';S.sel=null;S.edit=null;S.view='registry';render();window.scrollTo(0,0)}
+  else if(a==='toolnew'){S.tf=newTf();S.regTab='tools';S.sel=null;S.edit=null;S.view='catalog';S.cat='registry';S.askOpen=false;render();window.scrollTo(0,0)}
+  else if(a==='toolnewq'){const q=(S.tq||'').trim();S.tf=newTf();S.tf.name=q;if(q.length>=12)S.tf.desc=q;S.regTab='tools';S.sel=null;S.edit=null;S.view='catalog';S.cat='registry';S.askOpen=false;render();window.scrollTo(0,0)}
+  else if(a==='toolnewcap'){S.tf=newTf();S.tf.capId=t.dataset.id;S.regTab='tools';S.sel=null;S.edit=null;S.view='catalog';S.cat='registry';S.askOpen=false;render();window.scrollTo(0,0)}
+  else if(a==='touse'||a==='toext'){S.act=newAct(a==='touse'?'use':'ext',t.dataset.id);S.tsel=t.dataset.id;S.tf=null;S.regTab='tools';S.sel=null;S.edit=null;S.view='catalog';S.cat='registry';render();window.scrollTo(0,0)}
   else if(a==='acsave')saveAct();
   else if(/^ac(sign|out|done|new|perm|reset|dis|rm|review|approve|reject|sessone|sessall)$/.test(a)){accessAct(a,t)}
   else if(/^cl(pick|apply|discard)$/.test(a)){clashAct(a,t)}
@@ -3117,7 +3242,7 @@ document.addEventListener('click',e=>{
   else if(a==='extresp')extResp(t.dataset.id,t.dataset.x,t.dataset.k);
   else if(a==='tfcancel'){S.tf=null;render()}
   else if(a==='tfsave')registerTool();
-  else if(a==='svnew'){S.sf=newSf();S.regTab='tools';S.ssel='';S.sel=null;S.edit=null;S.view='registry';render();window.scrollTo(0,0)}
+  else if(a==='svnew'){S.sf=newSf();S.regTab='tools';S.ssel='';S.sel=null;S.edit=null;S.view='catalog';S.cat='registry';render();window.scrollTo(0,0)}
   else if(a==='svsave')createServer();
   else if(a==='svcancel'){S.sf=null;render()}
   else if(a==='svsel'){S.ssel=t.dataset.id;S.sf=null;render();window.scrollTo(0,0)}
@@ -3171,6 +3296,7 @@ document.addEventListener('input',e=>{
   if(t.id==='tq'){S.tq=t.value;render();const q=$('#tq');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}return}
   if(t.dataset&&t.dataset.tf!==undefined){if(t.tagName!=='SELECT')tfSet(t);return}
   if(t.dataset&&t.dataset.er!==undefined){if(t.tagName!=='SELECT')editSet(t);return}
+  if(t.id==='hq'){S.f.q=t.value;$('#htbody').innerHTML=homeRows();$('#hcount').textContent=homeList().length+' of '+active().filter(p=>p.status!=='draft').length+' initiatives';return}
   if(t.dataset&&t.dataset.scan){S.scan[t.dataset.scan]=t.value;const r=$('#scanres');if(r)r.innerHTML=scanHtml();return}
   if(t.dataset&&t.dataset.pr!==undefined){if(t.tagName!=='SELECT')provSet(t);return}
   if(t.id==='fq'){S.f.q=t.value;$('#tbody').innerHTML=rows();$('#count').textContent=filtered().length+' of '+P.length+' initiatives'}
@@ -3195,6 +3321,7 @@ document.addEventListener('change',e=>{
   if(t.dataset&&t.dataset.pr!==undefined){if(t.tagName==='SELECT')provSet(t);return}
   if(t.dataset&&t.dataset.x==='status'){setStatus(t.dataset.id,t.value)}
   else if(t.dataset&&t.dataset.x==='fc'){setForecast(t.dataset.id,t.value)}
+  else if(t.dataset&&t.dataset.fl==='follow'){S.follow=t.value;render()}
   else if(t.dataset&&t.dataset.f){S.f[t.dataset.f]=t.value;render()}
   else if(t.dataset&&t.dataset.c){S[({mat:'capMat',dom:'capDom',state:'capState'})[t.dataset.c]]=t.value;render()}
   else if(t.dataset&&(t.dataset.ct==='k'||t.dataset.ct==='d')){S[t.dataset.ct==='k'?'ctk':'ctd']=t.value;render()}
@@ -3216,6 +3343,7 @@ $('#theme').addEventListener('click',()=>{
   const r=document.documentElement;const dark=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
   r.dataset.theme=dark?'light':'dark';
 });
+if(typeof location!=='undefined'&&location.hash==='#intake')S.view='intake';
 liveInit();
 render();
 </script>

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { Engine } from '../src/engine.ts';
 
 const LEGACY = path.join(import.meta.dirname, '..', '..', '..', 'legacy', 'index.html');
-const CALLS = ['domainsView()', 'kpiView()', 'portfolio()', 'queueCards()', 'catalogView()', 'commonView()', 'frameworkView()', 'registryBody()', 'catalogueBody()', 'standardView()', 'intake()', 'agentView()', 'accessView()', 'commonFlow()', 'taxHtml()', 'intake()', 'domainDetail("Applications")', 'podPanel(REG.servers[0])', 'overlapHtml(overlapCheck({self:null,name:"x",problem:"ticket triage support",outcome:"",cons:[],rows:[]}),suggestDomain("ticket triage support"),undefined)'];
+const CALLS = ['domainsView()', 'kpiView()', 'portfolio()', 'queueCards()', 'catalogView()', 'commonView()', 'frameworkView()', 'registryBody()', 'catalogueBody()', 'standardView()', 'intake()', 'homeView()', 'catalogPage()', 'agentView()', 'accessView()', 'commonFlow()', 'taxHtml()', 'intake()', 'domainDetail("Applications")', 'podPanel(REG.servers[0])', 'overlapHtml(overlapCheck({self:null,name:"x",problem:"ticket triage support",outcome:"",cons:[],rows:[]}),suggestDomain("ticket triage support"),undefined)'];
 const KPIS = ['total', 'new', 'risk', 'dup', 'reuse', 'shared'];
 
 test('no view shows escaped HTML tags as text (ordinary data)', () => {
@@ -30,4 +30,10 @@ test('the Submit form with a keyword and a chosen initiative draws real markup',
   const out = vm.runInContext('String(intake())', e.ctx), chk = vm.runInContext('String(checkHtml())', e.ctx);
   assert.ok(out.includes('id="selbox"') && out.includes('Additional scope') && out.includes('data-d="selScope"'));
   assert.ok(chk.includes('<mark>') && chk.includes('data-a="selpick"') && !/&lt;\/?(mark|div|span|button|b)[\s&>]/.test(chk + out));
+});
+
+test('tile captions are escaped once, not twice', () => {
+  const e = new Engine(LEGACY); e.load(e.seed(), '2026-12-02');
+  const out = vm.runInContext("String(domainsView('pipeline'))", e.ctx);
+  assert.ok(!out.includes('&amp;amp;') && !/&amp;(amp|lt|gt|quot|#39);/.test(out), 'no double-escaped entities');
 });

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import vm from 'node:vm';
 import { Engine } from '../src/engine.ts';
 import { searchInitiatives } from '../src/search.ts';
 
@@ -85,4 +86,25 @@ test('on the dashboard the keyword box still finds a match when a long descripti
   h.S.draft = draft({ kw: 'ticket triage', name: 'Something different', problem: 'We would like something that helps with onboarding payroll holidays and many other unrelated workflow words here.' });
   const html = h.checkHtml(); assert.match(html, /AI-101/); assert.match(html, /data-a="selpick"/);
   const a = h.kwSearchAll(['ticket triage', 'zzqx']), b = h.kwSearch('ticket triage'); assert.equal(a.hits[0].id, b.hits[0].id);
+});
+test('reviewers and leaders can see the declared scope, capabilities and incremental value', () => {
+  const e = loaded(), h = e.hub;
+  h.S.draft = draft({ name: 'Router for Legal', problem: 'Legal needs queries routed to the right counsel quickly and with an audit trail.' });
+  h.selPick('AI-101', 'Extend', 88);
+  h.S.draft.selScope = 'Add a Legal queue and its routing rules.'; h.S.draft.selCaps = 'Legal-specific classification and escalation.'; h.S.draft.selValue = 'Legal gets a first response in hours, not days.';
+  h.submitDraft(); const n = h.P[0]; assert.equal(n.reuse.decision, 'Extend the existing work');
+  const drawer = vm.runInContext("String(drawer(byId('" + n.id + "')))", e.ctx), queue = vm.runInContext('String(queueCards())', e.ctx);
+  for (const html of [drawer, queue]) {
+    assert.match(html, /Extends: /); assert.match(html, /data-id="AI-101"/); assert.match(html, /Additional scope/); assert.match(html, /Add a Legal queue/);
+    assert.match(html, /Additional capabilities/); assert.match(html, /Legal-specific classification/); assert.match(html, /Incremental value/); assert.match(html, /hours, not days/);
+  }
+});
+test('a build-new decision shows its reason, and the declared text is escaped', () => {
+  const e = loaded(), h = e.hub;
+  h.P.push({ ...h.P[0], id: 'AI-9200', n: 9200, name: 'x', status: 'Awaiting review', reuse: { decision: 'Build new', ref: 'AI-101', name: 'Support ticket auto-triage', score: 80, kind: 'initiative', why: 'Needs on-prem <b>hosting</b>' } });
+  h.P.push({ ...h.P[0], id: 'AI-9201', n: 9201, name: 'y', status: 'On track', reuse: { decision: 'Reuse as is', ref: 'AI-101', name: 'n', kind: 'initiative', scope: '<script>1</script>', capabilities: '', value: 'v', why: '' } });
+  const a = vm.runInContext("String(reuseBlock(byId('AI-9200')))", e.ctx), b = vm.runInContext("String(reuseBlock(byId('AI-9201')))", e.ctx);
+  assert.match(a, /Why a new build/); assert.ok(a.includes('&lt;b&gt;hosting') && !a.includes('<b>hosting'));
+  assert.match(b, /Reuses: /); assert.ok(!b.includes('<script>') && b.includes('&lt;script&gt;'));
+  assert.equal(vm.runInContext("String(reuseBlock({reuse:{decision:'No strong match'}}))", e.ctx), '');
 });
